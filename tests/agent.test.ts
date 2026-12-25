@@ -28,7 +28,7 @@ const get = async (url: string) => {
 };
 
 before(async () => {
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at) VALUES (${SOURCE}, 'Test agent', 'rss', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at) VALUES (${SOURCE}, 'Test agent', 'rss', 'literature', 'T1', 'editorial', '2100-01-01')`;
   const { articleId } = await upsertMaterial({
     sourceId: SOURCE, url: `https://example.com/agent-${T}`, title: `Mindfulness ${T}`, bodyText: `Body ${T} `.repeat(40), bodyStatus: "ok", via: "fetch", publishedAt: new Date(),
   } as never);

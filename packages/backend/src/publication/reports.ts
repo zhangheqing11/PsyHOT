@@ -31,17 +31,25 @@ interface Availability {
   publishedAt: Date | null;
 }
 
+/**
+ * Whether an issue may still show an item it cites: public, and either in the pool or left out of it only
+ * because the site's scope narrowed since (its page still opens). Reads p (publications), s (its source)
+ * and an (its analysis).
+ */
+const citable = () => sql`(p.visibility = 'public' AND (p.eligible OR (s.participation_mode = 'editorial' AND an.relevance = 'pass' AND p.summary IS NOT NULL)))`;
+
 async function availability(ids: string[]): Promise<Map<string, Availability>> {
   const out = new Map<string, Availability>();
   if (ids.length === 0) return out;
-  const rows = await sql<{ id: string; visibility: string; eligible: boolean; first_party: boolean; source_id: string; icon_url: string | null; story_public_id: string | null; at: Date | null }[]>`
-    SELECT p.article_id AS id, p.visibility, p.eligible, p.first_party, p.source_id, s.icon_url, st.public_id::text AS story_public_id,
+  const rows = await sql<{ id: string; available: boolean; first_party: boolean; source_id: string; icon_url: string | null; story_public_id: string | null; at: Date | null }[]>`
+    SELECT p.article_id AS id, coalesce(${citable()}, false) AS available, p.first_party, p.source_id, s.icon_url, st.public_id::text AS story_public_id,
       coalesce(p.published_at, p.discovered_at) AS at
     FROM publications p LEFT JOIN sources s ON s.id = p.source_id LEFT JOIN stories st ON st.id = p.story_id
+      LEFT JOIN analyses an ON an.id = p.analysis_id
     WHERE p.article_id IN ${sql(ids)}`;
   for (const r of rows) {
     out.set(r.id, {
-      available: r.visibility === "public" && r.eligible,
+      available: r.available,
       firstParty: r.first_party,
       sourceId: r.source_id,
       sourceIcon: r.icon_url,
@@ -52,13 +60,13 @@ async function availability(ids: string[]): Promise<Map<string, Availability>> {
   return out;
 }
 
-/** Ids among `ids` that are no longer public. Ids absent from this database stay cited as published. */
+/** Ids among `ids` that an issue may no longer show. Ids absent from this database stay cited as published. */
 export async function unavailableIds(ids: string[]): Promise<Set<string>> {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return new Set();
   const rows = await sql<{ id: string }[]>`
-    SELECT article_id AS id FROM publications
-    WHERE article_id = ANY(${unique}::text[]) AND (visibility <> 'public' OR NOT eligible)`;
+    SELECT p.article_id AS id FROM publications p LEFT JOIN sources s ON s.id = p.source_id LEFT JOIN analyses an ON an.id = p.analysis_id
+    WHERE p.article_id = ANY(${unique}::text[]) AND NOT coalesce(${citable()}, false)`;
   return new Set(rows.map((r) => r.id));
 }
 
@@ -173,12 +181,13 @@ async function leadCover(itemId: string): Promise<{ url: string; srcSet?: string
   const [row] = await sql<{ m: { url: string; width?: number; height?: number } }[]>`
     SELECT img.m
     FROM publications p JOIN articles a ON a.id = p.article_id
+    JOIN sources s ON s.id = p.source_id LEFT JOIN analyses an ON an.id = p.analysis_id
     CROSS JOIN LATERAL (
       SELECT m FROM jsonb_array_elements(coalesce(a.media, '[]'::jsonb)) m
       WHERE m->>'kind' = 'image' AND coalesce((m->>'width')::numeric, 800) >= 480 LIMIT 1
     ) img
     WHERE (p.article_id = ${itemId} OR p.story_id = (SELECT story_id FROM publications WHERE article_id = ${itemId}))
-      AND p.visibility = 'public' AND p.eligible AND p.body_mode <> 'summary'
+      AND ${citable()} AND p.body_mode <> 'summary'
     ORDER BY (p.article_id = ${itemId}) DESC, p.first_party DESC, coalesce(p.score, 0) DESC, p.article_id
     LIMIT 1`;
   if (!row) return null;
@@ -201,6 +210,16 @@ async function neighbors(kind: ReportKind, key: string): Promise<{ prev: string 
 /** The track of a daily's section: as recorded, else by its name (dailies written before tracks recorded none). */
 const SECTION_TRACK = new Map<string, TrackKey>(CATEGORIES.map((c) => [c.section, c.track]));
 const trackOfSection = (s: Record<string, any>): TrackKey | null => (isTrackKey(s.track) ? s.track : (SECTION_TRACK.get(String(s.label)) ?? null));
+
+/**
+ * A daily's own lead. Dailies of the two-track period wrote one lead per side and kept only the top
+ * side's as the whole issue's: read as one issue, the other side's paragraph follows it.
+ */
+function dailyLead(c: Record<string, any>): ReportDetail["lead"] {
+  if (!c.lead || FEATURES.tracks) return c.lead ?? null;
+  const rest = TRACK_KEYS.map((t) => c.tracks?.[t]?.lead).filter((l) => l?.leadParagraph && l.leadParagraph !== c.lead.leadParagraph);
+  return { title: c.lead.title, leadParagraph: [c.lead, ...rest].map((l) => String(l.leadParagraph)).join("") };
+}
 
 /**
  * One report. With `track` (while the tracks switch is on) only that side is shown: its sections or
@@ -245,7 +264,7 @@ export async function loadReport(kind: ReportKind, key: string, trackFilter: Tra
   let overview: string | null;
   let leadParts: ReportLeadPart[] = [];
   if (daily) {
-    lead = track ? (c.tracks?.[track]?.lead ?? null) : (c.lead ?? null);
+    lead = track ? (c.tracks?.[track]?.lead ?? null) : dailyLead(c);
     overview = c.overview ?? null;
     if (!track && FEATURES.tracks) {
       leadParts = TRACK_KEYS.flatMap((t) => (c.tracks?.[t]?.lead ? [{ track: t, label: TRACK_LABELS[t], title: String(c.tracks[t].lead.title), leadParagraph: String(c.tracks[t].lead.leadParagraph) }] : []));

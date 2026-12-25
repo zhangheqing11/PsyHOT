@@ -52,6 +52,7 @@ afterEach(async () => {
     await sql`DELETE FROM articles WHERE source_id = ${lookup.WEB_LOOKUP_SOURCE} AND (raw->'lookup'->>'storyId')::bigint IN ${sql(storyIds)}`;
   }
   if (articleIds.length) await sql`DELETE FROM articles WHERE id IN ${sql(articleIds)}`;
+  if (storyIds.length) await sql`DELETE FROM facts WHERE story_id IN ${sql(storyIds)}`;
   if (storyIds.length) await sql`DELETE FROM stories WHERE id IN ${sql(storyIds)}`;
   storyIds.length = 0;
   articleIds.length = 0;
@@ -85,6 +86,9 @@ async function story(name: string, score = 90) {
   const { articleId, url } = await material(title);
   await sql`INSERT INTO publications (article_id, title, source_id, channel, url, story_id, score, eligible, published_at, discovered_at, timeline_at, sort_at)
     VALUES (${articleId}, ${title}, ${SOURCE}, 'news', ${url}, ${id}, ${score}, true, ${now}, ${now}, ${now}, ${now})`;
+  // The hot list takes stories that hold a pool item (its report's membership of one of the story's facts).
+  const [fact] = await sql<{ id: number }[]>`INSERT INTO facts (public_id, story_id, title) VALUES (${`fact-${randomUUID()}`}, ${id}, ${title}) RETURNING id`;
+  await sql`INSERT INTO fact_articles (fact_id, article_id, role) VALUES (${fact!.id}, ${articleId}, 'report')`;
   await sql`INSERT INTO story_signals (story_id, article_id, participant_key, source_id, kind, observed_at)
     VALUES (${id}, ${articleId}, ${`${SOURCE}:${articleId}`}, ${SOURCE}, 'editorial', ${new Date(firstAt.getTime() - 3600_000)})`;
   return { id, title };

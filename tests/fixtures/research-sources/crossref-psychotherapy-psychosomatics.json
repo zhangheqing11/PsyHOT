@@ -1,0 +1,77 @@
+{
+ "message": {
+  "items": [
+   {
+    "DOI": "10.1159/pps/aemag030",
+    "title": [
+     "Heart Rate Variability in Psychotherapy: A Meta-Analysis of Treatment-Related Change"
+    ],
+    "created": {
+     "date-time": "2026-12-21T12:32:55Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       22
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://academic.oup.com/pps/advance-article/doi/10.1159/pps/aemag030/9273752"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>"
+   },
+   {
+    "DOI": "10.1159/pps/aemag022",
+    "title": [
+     "Peer-delivered psychosocial support for patients with rare chronic diseases (Q.RARE.LI): an international multicentre randomised controlled trial"
+    ],
+    "created": {
+     "date-time": "2026-11-04T12:46:22Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       2
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://academic.oup.com/pps/advance-article/doi/10.1159/pps/aemag022/9177093"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>"
+   },
+   {
+    "DOI": "10.1159/pps/aemag011",
+    "title": [
+     "Erratum"
+    ],
+    "created": {
+     "date-time": "2026-10-05T08:48:07Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       9,
+       7
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://karger.com/article/doi/10.1159/pps/aemag011"
+     }
+    }
+   }
+  ]
+ }
+}

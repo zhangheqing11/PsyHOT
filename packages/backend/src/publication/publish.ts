@@ -172,7 +172,7 @@ export async function publishArticleTx(tx: Tx, articleId: string, options: Publi
   await tx`SELECT pg_advisory_xact_lock_shared(hashtext('report_candidates'))`;
   const now = options.now ?? new Date(); // sample after both locks, which may span a report cutoff
   const [source] = await tx<(SourceFacts & { config: { poolMinScore?: number } })[]>`
-    SELECT id, name, kind, tier, participation_mode, first_party, site_fulltext, syndicate_fulltext, config FROM sources WHERE id = ${article.source_id}`;
+    SELECT id, name, kind, tier, participation_mode, first_party, site_fulltext, syndicate_fulltext, content_role, config FROM sources WHERE id = ${article.source_id}`;
   if (!source) return null;
   const [analysis] = await tx<AnalysisRow[]>`
     SELECT id, relevance, category, tags, subjects, title_zh, summary_zh, reason_zh, score, selected, (output->>'promotion')::boolean AS promotion, output->'roles' AS roles, output->'impact' AS impact,
@@ -202,7 +202,7 @@ export async function publishArticleTx(tx: Tx, articleId: string, options: Publi
   // Material from an isolated source reaches no public surface at all: not even a detail page.
   const visibility = article.duplicate_of || source.participation_mode === "isolated" ? "withdrawn" : (override?.visibility ?? "public");
 
-  const eligible = !article.duplicate_of && isPoolEligible({ participationMode: source.participation_mode, relevance, title, summary, score, poolMinScore: source.config.poolMinScore });
+  const eligible = !article.duplicate_of && isPoolEligible({ participationMode: source.participation_mode, contentRole: source.content_role, category, relevance, title, summary, score, poolMinScore: source.config.poolMinScore });
   const promotion = isPromotion(f.promotion, analysis?.promotion);
   // Roles belong to industry items only; they are a publication field of their own, never tags or search text.
   const industryItem = !promotion && isCategoryKey(category) && CATEGORY_TRACK[category] === "industry";
@@ -390,18 +390,24 @@ export async function republishSource(sourceId: string, onProgress?: (done: numb
     after = batch[batch.length - 1]!.article_id;
     await onProgress?.(done, total);
   }
-  // Heat evidence stores the source's participation at attachment time. A source change must also
-  // reach those old records, including signal-only articles without a publication. On promotion,
-  // only articles that still meet the pool rules become reporting evidence again.
+  return { total, changed, reduced, signalsChanged: await syncSignalKinds([sourceId]) };
+}
+
+/**
+ * Heat evidence stores the source's participation at attachment time. A source or scope change must
+ * also reach those old records, including signal-only articles without a publication. On promotion, only
+ * articles that still meet the pool rules become reporting evidence again.
+ */
+export async function syncSignalKinds(sourceIds: string[]): Promise<number> {
   const signals = await sql`
     UPDATE story_signals ss SET kind = CASE
       WHEN s.participation_mode = 'editorial' AND EXISTS (
         SELECT 1 FROM publications p WHERE p.article_id = ss.article_id AND p.eligible
       ) THEN 'editorial' ELSE 'signal' END
     FROM sources s
-    WHERE s.id = ${sourceId} AND ss.source_id = s.id AND ss.kind IS DISTINCT FROM (CASE
+    WHERE s.id = ANY(${sourceIds}::text[]) AND ss.source_id = s.id AND ss.kind IS DISTINCT FROM (CASE
       WHEN s.participation_mode = 'editorial' AND EXISTS (
         SELECT 1 FROM publications p WHERE p.article_id = ss.article_id AND p.eligible
       ) THEN 'editorial' ELSE 'signal' END)`;
-  return { total, changed, reduced, signalsChanged: signals.count };
+  return signals.count;
 }

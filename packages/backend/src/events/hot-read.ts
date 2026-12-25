@@ -123,10 +123,18 @@ export async function rankingExtras(ranking: HotRanking) {
   };
 }
 
+/**
+ * One list of a ranking. Rankings hold a single list; those computed before v7 held one per track, of
+ * which the combined one is the whole. A reader asking for the industry side alone finds nothing in a single list.
+ */
+export function rankedList(ranking: HotRanking | null, track: TrackKey | null): HotEntry[] {
+  return ranking?.entries.filter((e) => (e.track ? e.track === (track ?? "combined") : track !== "industry")) ?? [];
+}
+
 /** Home "current hot" strip: 3–5 entries from the same ranking, hidden when there are fewer than 3. */
 export async function loadHotStrip(track: TrackKey | null = null): Promise<HotStripEntry[] | null> {
   const ranking = await latestHotRanking();
-  const entries = ranking?.entries.filter((e) => e.track === (track ?? "combined") || (!e.track && !track)) ?? [];
+  const entries = rankedList(ranking, track);
   if (!ranking || entries.length < 3) return null;
   const extras = await rankingExtras(ranking);
   return entries.slice(0, 5).map((e) => ({

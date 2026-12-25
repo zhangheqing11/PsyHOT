@@ -66,8 +66,8 @@ before(async () => {
   switches.industryRoleScoring = true;
   budget = await sql`SELECT per_minute, per_hour, per_day FROM budgets WHERE service='llm'`;
   await sql`UPDATE budgets SET per_minute=100000, per_hour=100000, per_day=100000 WHERE service='llm'`;
-  await sql`INSERT INTO sources (id, name, kind, tier, track, participation_mode, next_fetch_at)
-    VALUES (${SOURCE}, 'Fill reasons test', 'rss', 'T1', 'industry', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, track, participation_mode, next_fetch_at)
+    VALUES (${SOURCE}, 'Fill reasons test', 'rss', 'literature', 'T1', 'industry', 'editorial', '2100-01-01')`;
   invalidateModelCache();
 });
 after(async () => {
@@ -110,7 +110,7 @@ test("roleAttemptTag reuses the rerun receipt and original steps while writing u
   assert.equal(saved.reason_zh, "咨询师需要按新规调整执业流程。");
 });
 
-async function rerunSelectedArticle() {
+test("an item the roles selected before the change is not in the selection, so there is nothing to fill", async () => {
   const item = await summarizedArticle();
   const roles = await runRoleScores(item.input, { attemptTag: "t1" });
   await sql.begin(async (tx) => {
@@ -121,134 +121,12 @@ async function rerunSelectedArticle() {
     await completeReceipt(tx, roles.receiptId);
   });
   await publishArticle(item.id, { releasedAt: new Date(Date.now() - 1000) });
-  return item;
-}
-
-test("fills one selected publication without changing roles or counting historical paid attempts", async () => {
-  const item = await rerunSelectedArticle();
-  const [previous] = await sql`SELECT selected_roles, category FROM publications WHERE article_id=${item.id}`;
-  assert.deepEqual(previous.selected_roles, ["counselor"]);
-  await sql`UPDATE receipt_attempts SET cost=123, usage='{"prompt_tokens":1000,"completion_tokens":500}'::jsonb
-    WHERE receipt_id IN (SELECT id FROM receipts WHERE subject=${`article:${item.id}@1`})`;
-  const previousCalls = [...item.state.calls];
-  const picks = [...await sql`SELECT * FROM industry_hot_picks ORDER BY article_id`];
-  const report = await fillRoleReasons(["--limit", "1", "--concurrency", "1"]);
-  assert.ok("processed" in report);
-  assert.equal(report.processed, 1);
-  assert.equal(report.failed, 0);
-  assert.deepEqual(report.changed, []);
-  assert.equal(report.stillMissing, 0);
-  assert.deepEqual(report.usage, { attempts: 1, cost: null, tokens_in: 10, tokens_out: 5 });
-  const [current] = await sql`SELECT p.selected_roles, p.category, p.reason, an.output->>'writer' AS writer
-    FROM publications p JOIN analyses an ON an.id=p.analysis_id WHERE p.article_id=${item.id}`;
-  assert.deepEqual(current.selected_roles, previous.selected_roles);
-  assert.equal(current.category, previous.category);
-  assert.equal(current.writer, "understand");
-  assert.equal(current.reason, "咨询师需要按新规调整执业流程。");
-  assert.deepEqual(item.state.calls, [...previousCalls, "understand"]);
-  assert.deepEqual([...await sql`SELECT * FROM industry_hot_picks ORDER BY article_id`], picks);
-});
-
-test("reports an empty reason as changed without rolling back the new publication", async () => {
-  const item = await rerunSelectedArticle();
-  item.state.emptyReason = true;
-  const report = await fillRoleReasons(["--concurrency", "1"]);
-  assert.ok("processed" in report);
-  assert.equal(report.processed, 1);
-  assert.equal(report.failed, 0);
-  assert.equal(report.stillMissing, 1);
-  assert.equal(report.changed.length, 1);
-  assert.equal(report.changed[0].id, item.id);
-  assert.deepEqual(report.changed[0].before, { selectedRoles: ["counselor"], category: "policy", writer: "summarize", reason: null });
-  assert.deepEqual(report.changed[0].after, { selectedRoles: ["counselor"], category: "policy", writer: "understand", reason: null });
-  const [current] = await sql`SELECT analysis_id FROM publications WHERE article_id=${item.id}`;
-  assert.notEqual(current.analysis_id, item.analysisId);
-});
-
-test("reports changed published category and roles without rolling back", async () => {
-  const item = await rerunSelectedArticle();
-  await sql`INSERT INTO editorial_overrides (article_id, fields) VALUES (${item.id}, '{"category":"research"}'::jsonb)`;
-  const report = await fillRoleReasons(["--concurrency", "1"]);
-  assert.ok("processed" in report);
-  assert.equal(report.processed, 1);
-  assert.equal(report.failed, 0);
-  assert.equal(report.changed.length, 1);
-  const change = report.changed[0];
-  assert.equal(change.id, item.id);
-  assert.deepEqual(change.before.selectedRoles, ["counselor"]);
-  assert.equal(change.before.category, "policy");
-  assert.deepEqual(change.after.selectedRoles, []);
-  assert.equal(change.after.category, "research");
-  const [current] = await sql`SELECT selected_roles, category FROM publications WHERE article_id=${item.id}`;
-  assert.deepEqual(current.selected_roles, change.after.selectedRoles);
-  assert.equal(current.category, change.after.category);
-});
-
-test("a failed item leaves its publication unchanged and does not stop another item", async () => {
-  const bad = await rerunSelectedArticle();
-  const good = await rerunSelectedArticle();
-  bad.state.invalidWriting = true;
-  try {
-    const report = await fillRoleReasons(["--concurrency", "2"]);
-    assert.ok("processed" in report);
-    assert.equal(report.processed, 1);
-    assert.equal(report.failed, 1);
-    assert.deepEqual(report.changed, []);
-    assert.equal(report.stillMissing, 1);
-    assert.equal(report.usage.attempts, 2, "failed paid attempts are counted too");
-    const [current] = await sql`SELECT analysis_id, reason FROM publications WHERE article_id=${bad.id}`;
-    assert.equal(current.analysis_id, bad.analysisId);
-    assert.equal(current.reason, null);
-    const [filled] = await sql`SELECT reason FROM publications WHERE article_id=${good.id}`;
-    assert.ok(filled.reason);
-  } finally {
-    await sql`UPDATE publications SET selected=false WHERE article_id=${bad.id}`;
-  }
-});
-
-test("dry-run uses the published analysis, validates options, and leaves all data unchanged", async () => {
+  const calls = [...item.state.calls];
+  assert.deepEqual(await fillRoleReasons(["--dry-run"]), { total: 0, ids: [], dryRun: true });
   for (const [key, value] of [["limit", "0"], ["limit", "1.5"], ["concurrency", "-1"], ["concurrency", "9007199254740992"]]) {
     await assert.rejects(fillRoleReasons(["--dry-run", `--${key}`, value]), new RegExp(`--${key}`));
   }
-  const kinds = ["candidate", "candidate-newer", "understand", "not-selected", "no-roles", "no-tag", "empty-tag", "old-prompt", "stale"];
-  const ids: string[] = [];
-  try {
-    for (const [index, kind] of kinds.entries()) {
-      const { articleId: id } = await upsertMaterial({ sourceId: SOURCE, url: `https://example.com/fill-dry-${T}-${kind}`, title: `Fill dry ${T} ${kind}`,
-        bodyText: `${kind} ${T} `.repeat(40), bodyStatus: "ok", via: "fetch", publishedAt: new Date() });
-      ids.push(id);
-      await sql`INSERT INTO analyses (article_id, input_revision, origin, relevance, category, title_zh, summary_zh, score, selected, output)
-        VALUES (${id}, 1, 'rule', 'pass', 'policy', '中文标题', '中文摘要', 20, ${kind !== "not-selected"}, ${sql.json({
-          writer: kind === "understand" ? "understand" : "summarize", roles: ["counselor"], impact: "rule",
-          roleScoring: { selectedRoles: kind === "no-roles" ? [] : ["counselor"], promptVersion: kind === "old-prompt" ? "old" : PROMPT_VERSIONS.roles,
-            ...(kind === "no-tag" ? {} : { rerunTag: kind === "empty-tag" ? " " : "t1" }) },
-        })})`;
-      await publishArticle(id, { releasedAt: new Date(Date.now() - 1000) });
-      await sql`UPDATE articles SET discovered_at=now() - make_interval(days => ${kinds.length - index}) WHERE id=${id}`;
-      if (kind === "stale") await sql`UPDATE articles SET revision=revision+1 WHERE id=${id}`;
-    }
-    // An unpublished newer analysis must not replace the publication's candidate evidence.
-    await sql`INSERT INTO analyses (article_id, input_revision, origin, relevance, category, output)
-      VALUES (${ids[0]}, 1, 'rule', 'pass', 'policy', '{"writer":"understand"}'::jsonb)`;
-    const snapshot = async () => ({
-      articles: [...await sql`SELECT * FROM articles WHERE id=ANY(${ids}::text[]) ORDER BY id`],
-      analyses: [...await sql`SELECT * FROM analyses WHERE article_id=ANY(${ids}::text[]) ORDER BY id`],
-      publications: [...await sql`SELECT * FROM publications WHERE article_id=ANY(${ids}::text[]) ORDER BY article_id`],
-      receipts: [...await sql`SELECT * FROM receipts ORDER BY id`],
-      attempts: [...await sql`SELECT * FROM receipt_attempts ORDER BY id`],
-      picks: [...await sql`SELECT * FROM industry_hot_picks ORDER BY article_id`],
-      ledger: [...await sql`SELECT * FROM selected_ledger ORDER BY seq`],
-    });
-    const previous = await snapshot();
-    const hits = provider.hits();
-    const report = await fillRoleReasons(["--dry-run"]);
-    assert.deepEqual(report, { total: 2, ids: [ids[1], ids[0]], dryRun: true });
-    assert.deepEqual(await fillRoleReasons(["--dry-run", "--limit", "1"]), { total: 2, ids: [ids[1]], dryRun: true });
-    assert.deepEqual(await snapshot(), previous);
-    assert.equal(provider.hits(), hits);
-  } finally {
-    await sql`UPDATE publications SET selected=false WHERE article_id=ANY(${ids}::text[])`;
-  }
+  assert.deepEqual(item.state.calls, calls);
 });
 
 test("closed feature refuses both dry-run and apply before doing work", async () => {

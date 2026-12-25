@@ -34,7 +34,7 @@ test("probe CLI samples reports read-only, reuses paid receipts, and respects bu
   await sql`UPDATE budgets SET per_minute = 10000, per_hour = 10000, per_day = 10000 WHERE service IN ('everyinfra', 'everyinfra:twitter')`;
   try {
     const sourceId = `x-probe-paper-${T}`;
-    await sql`INSERT INTO sources (id, name, kind, tier, participation_mode) VALUES (${sourceId}, 'Probe paper', 'external', 'T1', 'editorial')`;
+    await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode) VALUES (${sourceId}, 'Probe paper', 'external', 'literature', 'T1', 'editorial')`;
     const { articleId } = await upsertMaterial({ sourceId, url: `https://doi.org/10.1000/probe-${T}`,
       title: "Sleep changes emotional memory processing across human adolescence", bodyText: "An abstract with enough context.", bodyStatus: "ok", via: "fetch", publishedAt: new Date() });
     await sql`INSERT INTO analyses (article_id, input_revision, origin, relevance, category, title_zh, summary_zh, score, selected, output)

@@ -44,6 +44,9 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-softer: var(--accent-softer);
   --color-accent-contrast: var(--accent-contrast);
+  --color-psybrain: var(--psybrain);
+  --color-psybrain-soft: var(--psybrain-soft);
+  --color-psybrain-contrast: var(--psybrain-contrast);
   --color-note: var(--note);
   --color-hot: var(--hot);
   --color-hot-soft: var(--hot-soft);
@@ -113,6 +116,10 @@
   --accent-soft: rgba(94, 74, 142, 0.09);
   --accent-softer: rgba(94, 74, 142, 0.05);
   --accent-contrast: #ffffff;
+  /* PsyBrain, the sister site: its brand blue marks its scores and links. */
+  --psybrain: #3569e8;
+  --psybrain-soft: rgba(53, 105, 232, 0.04);
+  --psybrain-contrast: #ffffff;
   --note: #5f5b7d;
   --hot: #b13a4c;
   --hot-soft: rgba(177, 58, 76, 0.08);
@@ -166,6 +173,9 @@
   --accent-soft: rgba(181, 164, 240, 0.13);
   --accent-softer: rgba(181, 164, 240, 0.06);
   --accent-contrast: #15131b;
+  --psybrain: #8aa9f7;
+  --psybrain-soft: rgba(138, 169, 247, 0.13);
+  --psybrain-contrast: #15131b;
   --note: #a9a6c6;
   --hot: #e27586;
   --hot-soft: rgba(226, 117, 134, 0.13);

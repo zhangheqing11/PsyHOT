@@ -31,8 +31,8 @@ before(async () => {
   process.env.TRANSLATE_MODEL = "deepseek-flash";
   process.env.DEEPSEEK_BASE_URL = `${provider.url}/v1`;
   process.env.DEEPSEEK_API_KEY = "test-key";
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, tags, next_fetch_at)
-    VALUES (${SOURCE}, 'Test journal', 'rss', 'T1', 'editorial', ${["期刊"]}, '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, tags, next_fetch_at)
+    VALUES (${SOURCE}, 'Test journal', 'rss', 'literature', 'T1', 'editorial', ${["期刊"]}, '2100-01-01')`;
 });
 
 after(async () => {
@@ -163,8 +163,8 @@ test("worker translates only the current abstract revision and reuses its receip
 test("a metadata lookup does not expose news or WeChat as a paper abstract", async () => {
   for (const [suffix, kind, tags] of [["news", "rss", ["新闻"]], ["wechat", "mp_account", ["期刊"]], ["journal", "rss", ["期刊"]]] as const) {
     const sourceId = `${SOURCE}-${suffix}`;
-    await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, tags, next_fetch_at, interval_minutes)
-      VALUES (${sourceId}, ${suffix}, ${kind}, 'T1', 'editorial', ${[...tags]}, '2100-01-01', 1440)`;
+    await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, tags, next_fetch_at, interval_minutes)
+      VALUES (${sourceId}, ${suffix}, ${kind}, 'literature', 'T1', 'editorial', ${[...tags]}, '2100-01-01', 1440)`;
     const { articleId } = await upsertMaterial({ sourceId, url: `https://example.com/${T}/${suffix}`, title: suffix, excerpt: ABSTRACT, via: "fetch" });
     const [a] = await sql`SELECT revision FROM articles WHERE id=${articleId}`;
     await sql`INSERT INTO analyses (article_id, input_revision, origin, relevance, category, title_zh, summary_zh, reason_zh, score, selected)

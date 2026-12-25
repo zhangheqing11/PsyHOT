@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { isPoolEligible } from "@aihot/backend/publication/rules";
 import { assertSupportedConfig, unsupportedConfig } from "@aihot/backend/sources/config-keys";
 
-const ready = { participationMode: "editorial", relevance: "pass", title: "中文标题", summary: "中文摘要" };
+const ready = { participationMode: "editorial", contentRole: "literature" as const, category: "research", relevance: "pass", title: "中文标题", summary: "中文摘要" };
 
 test("a source pool minimum requires a score at least equal to the configured floor", () => {
   assert.equal(isPoolEligible({ ...ready, poolMinScore: 40, score: 39.9 }), false);

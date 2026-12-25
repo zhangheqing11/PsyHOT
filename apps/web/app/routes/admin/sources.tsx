@@ -3,7 +3,7 @@ import { Form, Link, useNavigate, useSearchParams } from "react-router";
 import type { Route } from "./+types/sources";
 import { adminGet } from "../../lib/admin.server";
 import { num } from "../../features/admin/format";
-import { HEALTH_LABEL, KIND_LABEL, MODE_LABEL, REGION_LABEL, TRACK_LABEL } from "../../features/admin/labels";
+import { CONTENT_ROLE_LABEL, HEALTH_LABEL, KIND_LABEL, MODE_LABEL, REGION_LABEL, TRACK_LABEL } from "../../features/admin/labels";
 import { AdminPage, Badge, ButtonLink, Card, DataTable, Dot, FilterChips, healthTone, Input, Pager, Select, Stat, Time } from "../../features/admin/ui";
 
 interface SourceRow {
@@ -13,6 +13,7 @@ interface SourceRow {
   tier: string;
   participation_mode: string;
   track: string;
+  content_role: string;
   region: string | null;
   enabled: boolean;
   health: string;
@@ -113,6 +114,7 @@ export default function Sources({ loaderData }: Route.ComponentProps) {
                   <Badge tone={r.participation_mode === "editorial" ? "accent" : "muted"}>{MODE_LABEL[r.participation_mode] ?? r.participation_mode}</Badge>
                   <Badge tone="info">{r.tier.replace("_", ".")}</Badge>
                   {r.first_party && <Badge tone="ok">一手</Badge>}
+                  <Badge>{CONTENT_ROLE_LABEL[r.content_role] ?? r.content_role}</Badge>
                   <Badge>{TRACK_LABEL[r.track] ?? r.track}</Badge>
                   {r.region && <Badge tone="muted">{REGION_LABEL[r.region]}</Badge>}
                 </div>

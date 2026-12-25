@@ -164,14 +164,14 @@ export interface LabelCandidate {
 
 /**
  * Analysed items of editorial sources discovered in [since, until) that are not queued yet, in a stable
- * pseudo-random order (by id), for sampling.
+ * pseudo-random order (by id), for sampling. Coverage is no longer judged, so its older judgements are not reviewed.
  */
 export async function labelCandidates(since: Date, until: Date): Promise<LabelCandidate[]> {
   const rows = await sql<(Omit<LabelCandidate, "score" | "threshold"> & { score: string | null; threshold: string | null })[]>`
     SELECT a.id, ${TRACK} AS track, an.score, (an.output->>'threshold')::numeric AS threshold, coalesce(an.selected, false) AS selected,
            coalesce((an.output->>'promotion')::boolean, false) AS promotion, an.relevance, coalesce(an.output->'roles', '[]'::jsonb) AS roles
     FROM articles a JOIN sources s ON s.id = a.source_id ${LATEST}
-    WHERE s.participation_mode = 'editorial' AND an.relevance IS NOT NULL
+    WHERE s.participation_mode = 'editorial' AND s.content_role <> 'coverage' AND an.relevance IS NOT NULL
       AND a.discovered_at >= ${since} AND a.discovered_at < ${until}
       AND NOT EXISTS (SELECT 1 FROM selection_labels l WHERE l.article_id = a.id)
     ORDER BY md5(a.id)`;

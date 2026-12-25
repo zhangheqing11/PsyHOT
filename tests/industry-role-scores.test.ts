@@ -120,8 +120,8 @@ before(async () => {
   switches.industryRoleScoring = true;
   budget = await sql`SELECT per_minute, per_hour, per_day FROM budgets WHERE service='llm'`;
   await sql`UPDATE budgets SET per_minute=100000, per_hour=100000, per_day=100000 WHERE service='llm'`;
-  await sql`INSERT INTO sources (id, name, kind, tier, track, participation_mode, next_fetch_at)
-    VALUES (${SOURCE}, 'Role scores test', 'rss', 'T1', 'industry', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, track, participation_mode, next_fetch_at)
+    VALUES (${SOURCE}, 'Role scores test', 'rss', 'literature', 'T1', 'industry', 'editorial', '2100-01-01')`;
   invalidateModelCache();
 });
 after(async () => {

@@ -5,7 +5,7 @@ import type { TrackKey } from "@aihot/contracts/taxonomy";
 import { HOT } from "@aihot/industry/selection";
 import { sql } from "../db.ts";
 import { proxiedImage, proxiedImageSet } from "../media/imgproxy.ts";
-import { latestHotRanking, rankingExtras } from "../events/hot-read.ts";
+import { latestHotRanking, rankedList, rankingExtras } from "../events/hot-read.ts";
 import { behindSources, SIGNAL_NOT_WITHDRAWN, sourceClocks } from "../events/hot.ts";
 import { storyStatusFor } from "../events/digest.ts";
 import { itemUrl, storyApiUrl, storyUrl } from "./links.ts";
@@ -233,7 +233,7 @@ async function queryHotCovers(entries: Array<{ storyId: number; representativeIt
 export async function loadHot(track: TrackKey | null = null): Promise<HotResponse> {
   const ranking = await latestHotRanking();
   if (!ranking) return { computedAt: null, ruleVersion: null, windowHours: HOT.windowHours, ...(track ? { track } : {}), entries: [] };
-  const entries = ranking.entries.filter((e) => e.track === (track ?? "combined") || (!e.track && !track));
+  const entries = rankedList(ranking, track);
   const at = new Date(ranking.computedAt);
   const [sparks, covers, extras] = await Promise.all([
     sparklines(
@@ -285,7 +285,7 @@ export async function loadHot(track: TrackKey | null = null): Promise<HotRespons
 
 export async function v1HotTopics(track: TrackKey | null = null) {
   const ranking = await latestHotRanking();
-  const entries = ranking?.entries.filter((e) => e.track === (track ?? "combined") || (!e.track && !track)) ?? [];
+  const entries = rankedList(ranking, track);
   const items = entries.map((e) => ({
     rank: e.rankInTrack ?? e.rank,
     id: e.representativeItemId ?? e.storyPublicId,

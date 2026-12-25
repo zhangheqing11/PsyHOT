@@ -24,8 +24,8 @@ test("repair all signed-note variants, consolidate source evidence and rebuild a
   const t = tag();
   const sources = [`test-repair-a-${t}`, `test-repair-b-${t}`];
   for (const id of sources) {
-    await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at)
-      VALUES (${id}, ${id}, 'json_list', 'T2', 'editorial', '2100-01-01')`;
+    await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at)
+      VALUES (${id}, ${id}, 'json_list', 'literature', 'T2', 'editorial', '2100-01-01')`;
   }
   const publicId = randomUUID();
   const [story] = await sql<{ id: number }[]>`INSERT INTO stories (public_id, title, first_report_at, latest_at, digest)
@@ -113,15 +113,15 @@ test("repair all signed-note variants, consolidate source evidence and rebuild a
 test("generic repair consolidates BACP date aliases and records removals for selected sync clients", async () => {
   const t = tag();
   const source = `bacp-repair-${t}`;
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at)
-    VALUES (${source}, 'BACP repair test', 'web_list', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at)
+    VALUES (${source}, 'BACP repair test', 'web_list', 'literature', 'T1', 'editorial', '2100-01-01')`;
   const urls = ["oct", "october"].map((month) => `https://www.bacp.co.uk/news/news-from-bacp/2026/9-${month}-test-${t}`);
   const ids = urls.map((_, i) => `bacp-${t}-${i}`);
   for (const [i, url] of urls.entries()) {
     await sql`INSERT INTO articles (id, source_id, identity_key, url, title, discovered_at, timeline_at, body_text, body_status)
       VALUES (${ids[i]}, ${source}, ${`url:${url}`}, ${url}, 'Mental health support', now(), now(), ${i === 0 ? 'Full text. '.repeat(100) : 'Excerpt.'}, 'ok')`;
     await sql`INSERT INTO analyses (article_id, input_revision, origin, relevance, category, title_zh, summary_zh, score, selected)
-      VALUES (${ids[i]}, 1, 'rule', 'pass', 'policy', '心理健康服务不应以诊断为前提', '政策声明的完整摘要', 80, true)`;
+      VALUES (${ids[i]}, 1, 'rule', 'pass', 'clinical', '心理健康服务不应以诊断为前提', '政策声明的完整摘要', 80, true)`;
     await publishArticle(ids[i]!, { releasedAt: new Date(Date.now() - 60_000) });
   }
   const group = (await auditMaterialIdentities()).find((g) => g.keep === ids[0]);

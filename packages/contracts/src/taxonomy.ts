@@ -75,13 +75,18 @@ export const CATEGORY_NAMES = Object.fromEntries(CATEGORIES.map((c) => [c.key, c
 const MERGED_INDUSTRY_LABEL = "行业";
 const merged = (key: CategoryKey): CategoryKey => (!FEATURES.tracks && CATEGORY_TRACK[key] === "industry" ? "industry" : key);
 
+/** Categories no longer published; kept so stored items, old issues and bookmarked addresses still read. */
+export function isRetiredCategory(category: CategoryKey): boolean {
+  return CATEGORY_TRACK[category] === "industry";
+}
+
 /** Website tab labels, card badges and feed categories: what a reader sees for a stored category. */
 export const CATEGORY_LABELS = Object.fromEntries(
   CATEGORIES.map((c) => [c.key, FEATURES.tracks || c.track !== "industry" ? c.label : MERGED_INDUSTRY_LABEL]),
 ) as Record<CategoryKey, string>;
 
 /** The categories readers can pick (filter row, RSS, API, MCP). */
-export const PUBLIC_API_CATEGORY_KEYS = CATEGORY_KEYS.filter((k) => merged(k) === k) as unknown as readonly [CategoryKey, ...CategoryKey[]];
+export const PUBLIC_API_CATEGORY_KEYS = CATEGORY_KEYS.filter((k) => !isRetiredCategory(k)) as unknown as readonly [CategoryKey, ...CategoryKey[]];
 export type PublicApiCategoryKey = CategoryKey;
 
 /** A stored category as readers see it. */

@@ -1,6 +1,6 @@
-// Browsing industry items by practitioner role (industry/features.ts industryRoles, off by default): the
-// publication projection carries roles and impact from the structure step's output; every exit accepts `role`
-// once the switch is on, and with it off the exits are what they were (role is an unknown parameter).
+// Browsing industry items by practitioner role (industry/features.ts industryRoles, off): the publication
+// projection still carries roles and impact from the structure step's output, but the industry categories
+// are retired, so no list holds such an item. With the switch off role is an unknown parameter.
 import { tag } from "./setup.ts";
 import { withRoleScoring } from "./feature-flags.ts";
 import assert from "node:assert/strict";
@@ -64,8 +64,8 @@ const publication = async (id: string) =>
 
 const ids: Record<string, string> = {};
 before(async () => {
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, track, region, next_fetch_at)
-            VALUES (${INDUSTRY}, 'Test role regulator', 'rss', 'T1', 'editorial', 'industry', 'domestic', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, track, region, next_fetch_at)
+            VALUES (${INDUSTRY}, 'Test role regulator', 'rss', 'literature', 'T1', 'editorial', 'industry', 'domestic', '2100-01-01')`;
   ids.both = await article("both", "policy", { roles: ["school", "counselor"], impact: "rule" });
   ids.counselor = await article("counselor", "profession", { roles: ["counselor"], impact: "risk" });
   ids.none = await article("none", "digital", { roles: [] });
@@ -126,85 +126,28 @@ test("a change of roles or impact updates the publication and bumps its revision
   assert.deepEqual(await publication(id).then((p) => [p.roles, p.impact]), [[], null]);
 });
 
-test("with the switch on, role keeps industry items that carry it; several roles show under each", () => withRoleScoring(false, async () => {
+test("with the switch on, the exits still take role and reject unknown ones, but find no item: its categories are retired", () => withRoleScoring(false, async () => {
   await withRoles(true, async () => {
-    const school = await loadPool({ channel: "all", category: null, tag: null, role: "school" });
-    assert.deepEqual(idsOf(school.items), named("both"), "an academic item or promotion with a role in its analysis is not listed");
-    assert.equal(school.filters.role, "school");
-    const counselor = await loadPool({ channel: "all", category: null, tag: null, role: "counselor" });
-    assert.deepEqual(idsOf(counselor.items), named("both", "counselor"), "a two-role item shows under each of its roles");
-    const operator = await loadPool({ channel: "all", category: null, tag: null, track: "industry", role: "operator" });
-    assert.deepEqual(idsOf(operator.items), named("messy"));
-    // An item without roles only shows when no role is asked for.
-    const industry = await loadPool({ channel: "all", category: null, tag: null, track: "industry" });
-    assert.deepEqual(idsOf(industry.items), named("both", "counselor", "none", "promo", "messy"));
-    assert.ok(!("role" in industry.filters));
-    // Item summaries carry roles and impact.
-    const both = school.items.find((i) => i.id === ids.both)!;
-    assert.deepEqual([both.roles, both.impact], [["school", "counselor"], "rule"]);
-    // Role with a region and a category narrows further.
-    const domestic = await loadPool({ channel: "all", category: null, tag: null, region: "domestic", role: "counselor" });
-    assert.deepEqual(idsOf(domestic.items), named("both", "counselor"));
-    const international = await loadPool({ channel: "all", category: null, tag: null, region: "international", role: "counselor" });
-    assert.deepEqual(idsOf(international.items), named());
-    const policy = await loadPool({ channel: "all", category: "policy", tag: null, role: "counselor" });
-    assert.deepEqual(idsOf(policy.items), named("both"));
-
-    const timeline = await loadTimeline({ channel: "all", category: null, tag: null, role: "counselor" });
-    assert.deepEqual(idsOf(timeline.cards.map((c) => c.item)), named("both", "counselor"));
-    assert.equal(timeline.filters.role, "counselor");
-    assert.deepEqual(timeline.cards.find((c) => c.item.id === ids.counselor)?.item.roles, ["counselor"]);
-
-    const all = await v1Items({ mode: "all", window: "24h", by: "timeline", category: null, role: "counselor", q: null, limit: 100, cursor: null });
-    assert.deepEqual(idsOf(all.items), named("both", "counselor"));
-    assert.equal((all.query as Record<string, unknown>).role, "counselor");
-    assert.deepEqual(all.items.find((i) => i.id === ids.both)?.roles, ["school", "counselor"]);
-    assert.equal(all.items.find((i) => i.id === ids.both)?.impact, "rule");
-    // A cursor belongs to its role.
-    const page = await v1Items({ mode: "all", window: "24h", by: "timeline", category: null, role: "counselor", q: null, limit: 1, cursor: null });
-    assert.ok(page.page.nextCursor);
-    await assert.rejects(v1Items({ mode: "all", window: "24h", by: "timeline", category: null, role: "school", q: null, limit: 1, cursor: page.page.nextCursor }));
-
+    for (const role of ["school", "counselor", "operator"] as const) {
+      const pool = await loadPool({ channel: "all", category: null, tag: null, role });
+      assert.deepEqual(idsOf(pool.items), named(), role);
+      assert.equal(pool.filters.role, role);
+      const timeline = await loadTimeline({ channel: "all", category: null, tag: null, role });
+      assert.deepEqual(idsOf(timeline.cards.map((c) => c.item)), named(), role);
+      const all = await v1Items({ mode: "all", window: "24h", by: "timeline", category: null, role, q: null, limit: 100, cursor: null });
+      assert.deepEqual(idsOf(all.items), named(), role);
+    }
+    const plain = await loadPool({ channel: "all", category: null, tag: null });
+    assert.deepEqual(idsOf(plain.items), named("academic"), "without a role, the paper alone");
     const feed = await itemFeed("selected", null, "industry", null, "counselor");
-    assert.ok(feed.includes(ids.both!) && feed.includes(ids.counselor!) && !feed.includes(ids.none!));
-    assert.ok(feed.includes(`role=counselor`) && feed.includes(ROLE_LABELS.counselor));
-  });
-}));
+    for (const id of Object.values(ids)) assert.ok(!feed.includes(id));
 
-test("with the switch on, the exits accept role and reject unknown ones", () => withRoleScoring(false, async () => {
-  await withRoles(true, async () => {
-    const pool = JSON.parse((await get("/api/site/pool?role=counselor")).body);
-    assert.deepEqual(idsOf(pool.items), named("both", "counselor"));
-    assert.equal(pool.filters.role, "counselor");
-    const timeline = JSON.parse((await get("/api/site/timeline?role=school")).body);
-    assert.deepEqual(idsOf(timeline.cards.map((c: { item: { id: string } }) => c.item)), named("both"));
-    assert.equal(timeline.hot, null, "a role-filtered timeline has no hot strip");
     assert.equal((await get("/api/site/pool?role=bogus")).status, 400);
     assert.equal((await get("/api/site/timeline?role=bogus")).status, 400);
-
-    const v1 = JSON.parse((await get("/api/v1/items?mode=all&window=24h&role=counselor&limit=100")).body);
-    assert.deepEqual(idsOf(v1.items), named("both", "counselor"));
-    assert.deepEqual(v1.items.find((i: { id: string }) => i.id === ids.counselor).roles, ["counselor"]);
-    assert.equal(v1.items.find((i: { id: string }) => i.id === ids.counselor).impact, "risk");
-    const plain = JSON.parse((await get("/api/v1/items?mode=all&window=24h&limit=100")).body);
-    assert.deepEqual(plain.items.find((i: { id: string }) => i.id === ids.none).roles, []);
-    assert.equal(plain.items.find((i: { id: string }) => i.id === ids.none).impact, null);
     assert.equal((await get("/api/v1/items?role=bogus")).status, 400);
-
-    const latest = await get("/api/v1/agent/latest?mode=all&window=24h&role=counselor&limit=30");
-    assert.equal(latest.status, 200);
-    assert.match(latest.body, new RegExp(ROLE_LABELS.counselor));
-    assert.ok(latest.body.includes(ids.both!) && !latest.body.includes(ids.none!));
     assert.equal((await get("/api/v1/agent/latest?role=bogus")).status, 400);
     assert.equal((await get("/api/v1/agent/search?q=%E6%A0%87%E9%A2%98&role=bogus")).status, 400);
-    assert.match(agentGuide(), /role=counselor（咨询与治疗）/);
-
-    const rss = await get("/feed/track/industry.xml?role=counselor");
-    assert.equal(rss.status, 200);
-    assert.ok(rss.body.includes(ids.counselor!) && !rss.body.includes(ids.none!));
-    assert.equal((await get("/feed/track/industry.xml?role=bogus")).status, 404);
-    assert.equal((await get("/feed/full/track/industry.xml?role=bogus")).status, 404);
-    assert.equal((await get("/feed/track/industry.xml?role=counselor&region=international")).status, 200);
+    assert.equal((await get("/api/v1/items?mode=all&window=24h&role=counselor")).status, 200);
   });
 }));
 
@@ -218,20 +161,18 @@ test("with the switch off, nothing changes: role is an unknown parameter and no 
   // The site API ignores it (as it does any unknown parameter), even a bad one.
   for (const role of ["counselor", "bogus"]) {
     const pool = JSON.parse((await get(`/api/site/pool?role=${role}`)).body);
-    assert.ok(idsOf(pool.items).has(ids.none!), "the filter is not applied");
+    assert.ok(idsOf(pool.items).has(ids.academic!), "the filter is not applied");
     assert.ok(!("role" in pool.filters));
     const timeline = JSON.parse((await get(`/api/site/timeline?role=${role}`)).body);
     assert.ok(!("role" in timeline.filters));
   }
-  assert.equal((await get("/feed/track/industry.xml?role=bogus")).status, 200);
 
   // No roles or impact in any item the exits send.
-  const pool = JSON.parse((await get("/api/site/pool?track=industry")).body);
-  const own = pool.items.filter((i: { id: string }) => Object.values(ids).includes(i.id));
-  assert.ok(own.length >= 4);
-  for (const item of own) assert.ok(!("roles" in item) && !("impact" in item));
+  const pool = JSON.parse((await get("/api/site/pool")).body);
+  assert.deepEqual(idsOf(pool.items), named("academic"));
+  for (const item of pool.items) assert.ok(!("roles" in item) && !("impact" in item));
   const v1 = JSON.parse((await get("/api/v1/items?mode=all&window=24h&limit=100")).body);
-  assert.ok(idsOf(v1.items).size >= 4);
+  assert.deepEqual(idsOf(v1.items), named("academic"));
   for (const item of v1.items) assert.ok(!("roles" in item) && !("impact" in item));
   const timeline = await loadTimeline({ channel: "all", category: null, tag: null });
   for (const card of timeline.cards) assert.ok(!("roles" in card.item) && !("impact" in card.item));
@@ -276,7 +217,7 @@ async function mcp(method: string, params: Record<string, unknown>) {
   return { status: res.statusCode, rpc: JSON.parse(text) as { result?: any; error?: any } };
 }
 
-test("MCP takes role only with the switch on, and its items carry roles and impact", async () => {
+test("MCP takes role only with the switch on", async () => {
   const toolNames = async () => (await mcp("tools/list", {})).rpc.result.tools as Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }>;
   const latest = (await toolNames()).find((t) => "mode" in t.inputSchema.properties)!;
 
@@ -291,8 +232,7 @@ test("MCP takes role only with the switch on, and its items carry roles and impa
     assert.ok("role" in (await toolNames()).find((t) => t.name === latest.name)!.inputSchema.properties);
     const result = (await mcp("tools/call", { name: latest.name, arguments: { mode: "all", window: "24h", role: "counselor", limit: 30 } })).rpc.result;
     assert.ok(!result.isError, JSON.stringify(result).slice(0, 300));
-    assert.deepEqual(idsOf(result.structuredContent.items), named("both", "counselor"));
-    assert.deepEqual(result.structuredContent.items.find((i: { id: string }) => i.id === ids.counselor).roles, ["counselor"]);
+    assert.deepEqual(idsOf(result.structuredContent.items), named(), "no industry item is listed");
     const bad = (await mcp("tools/call", { name: latest.name, arguments: { mode: "all", role: "bogus" } })).rpc;
     assert.ok(bad.error || bad.result?.isError);
   });

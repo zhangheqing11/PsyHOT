@@ -9,6 +9,7 @@ import { extractArticleBody, pageFetchable } from "../content/extract.ts";
 import { analyzeArticle, AnalysisInterruptedError } from "../editorial/analyze.ts";
 import { isHistorical } from "../content/materials.ts";
 import { publishArticle } from "../publication/publish.ts";
+import { inResearchScope, type ContentRole } from "../publication/rules.ts";
 import { BudgetExceededError, ProviderRejectedError, ReceiptBusyError, ReceiptUnknownError } from "../providers/receipts.ts";
 import { ModelOutputError } from "../providers/llm.ts";
 import { describeError } from "../lib/error-text.ts";
@@ -81,13 +82,14 @@ export async function queueProcessing(articleId: string, opts: { step?: Step; at
 }
 
 /**
- * A post of a non-editorial source: recorded (hot_signal material only feeds heat; isolated material
- * never reaches public surfaces). Returns whether it is discussion evidence to group.
+ * An article no model judges: a post of a non-editorial source (hot_signal material only feeds heat;
+ * isolated material never reaches public surfaces), or coverage of papers, which is shown under the
+ * paper it discusses and only needs its text. Returns whether it is discussion evidence to group.
  */
 export async function settleNonEditorial(articleId: string): Promise<{ group: boolean }> {
   const [row] = await sql<{ participation_mode: string; backfill: boolean; published_at: Date | null; discovered_at: Date }[]>`
     UPDATE articles a SET processing_state = 'skipped', processing_attempts = 0, processing_retry_at = NULL, processing_queued_at = NULL
-    FROM sources s WHERE s.id = a.source_id AND a.id = ${articleId} AND a.duplicate_of IS NULL AND s.participation_mode <> 'editorial'
+    FROM sources s WHERE s.id = a.source_id AND a.id = ${articleId} AND a.duplicate_of IS NULL AND (s.participation_mode <> 'editorial' OR s.content_role = 'coverage')
     RETURNING s.participation_mode, a.backfill, a.published_at, a.discovered_at`;
   if (!row) return { group: false };
   await publishArticle(articleId);
@@ -96,12 +98,13 @@ export async function settleNonEditorial(articleId: string): Promise<{ group: bo
 
 /** attemptTag makes an explicit re-evaluation a new (paid) request; the same tag reuses its receipt. */
 export async function processArticle(articleId: string, opts: { attemptTag?: string } = {}): Promise<{ state: string }> {
-  const [found] = await sql<{ participation_mode: string; processing_state: string; revision: number; backfill: boolean; published_at: Date | null; discovered_at: Date }[]>`
-    SELECT s.participation_mode, a.processing_state, a.revision, a.backfill, a.published_at, a.discovered_at FROM articles a JOIN sources s ON s.id = a.source_id WHERE a.id = ${articleId} AND a.duplicate_of IS NULL`;
+  const [found] = await sql<{ participation_mode: string; content_role: ContentRole; processing_state: string; revision: number; backfill: boolean; published_at: Date | null; discovered_at: Date }[]>`
+    SELECT s.participation_mode, s.content_role, a.processing_state, a.revision, a.backfill, a.published_at, a.discovered_at FROM articles a JOIN sources s ON s.id = a.source_id WHERE a.id = ${articleId} AND a.duplicate_of IS NULL`;
   if (!found) return { state: "missing" };
   const row = { ...found, historical: isHistorical(found) };
-  if (row.participation_mode !== "editorial") {
-    // Normally queued straight for grouping (queueProcessing); an explicit re-evaluation lands here.
+  if (row.participation_mode !== "editorial" || row.content_role === "coverage") {
+    // Coverage always lands here; a discussion post normally goes straight to grouping (queueProcessing)
+    // and lands here on an explicit re-evaluation, which calls no model either.
     const { group } = await settleNonEditorial(articleId);
     if (group) await enqueue(QUEUES.group, { articleId, signalOnly: true }, { singletonKey: articleId, priority: PRIORITY.liveSignal });
     return { state: "skipped" };
@@ -116,8 +119,8 @@ export async function processArticle(articleId: string, opts: { attemptTag?: str
     }
     if (result.stale) return { state: "stale" }; // the newer revision has its own job
     await publishArticle(articleId);
-    // History is archived but founds no event (isHistorical).
-    if (result.output.relevance === "pass" && !row.historical) await enqueue(QUEUES.group, { articleId }, { singletonKey: articleId, priority: PRIORITY.live });
+    // History is archived but founds no event (isHistorical); neither does what the pool leaves out.
+    if (result.output.relevance === "pass" && !row.historical && inResearchScope(row.content_role, result.output.category)) await enqueue(QUEUES.group, { articleId }, { singletonKey: articleId, priority: PRIORITY.live });
     return { state: result.output.relevance };
   } catch (error) {
     if (error instanceof AnalysisInterruptedError || shutdownSignal.signal.aborted) throw error;

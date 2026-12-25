@@ -1,4 +1,4 @@
-import type { FeedItemSummary } from "@aihot/contracts/site";
+import type { FeedItemSummary, PsyBrainRef } from "@aihot/contracts/site";
 import { SELECTION } from "@aihot/industry/selection";
 import { TRACK_CATEGORIES, type RegionKey, type RoleKey, type TrackKey } from "@aihot/contracts/taxonomy";
 import { readFileSync } from "node:fs";
@@ -6,7 +6,9 @@ import path from "node:path";
 import { REPO_ROOT } from "../config.ts";
 import { sql } from "../db.ts";
 import { cached } from "../lib/cache.ts";
+import { loadPsyBrainRefs, localPicksUntil, psyBrainSyncedAt, PSYBRAIN_ARTICLES, PSYBRAIN_URL } from "./psybrain.ts";
 import { exportedPoolCondition, ITEM_COLUMNS, ITEM_FROM, regionCondition, roleCondition, selectedCondition, toFeedItemSummary, trackCondition, type ItemRow } from "./items.ts";
+import { withDiscussions } from "./paper-context.ts";
 
 export interface TopicRow {
   slug: string;
@@ -20,6 +22,7 @@ export interface TopicRow {
 }
 
 type TopicLatestItem = { id: string; title: string };
+type TopicCountItem = { article_id: string; title: string; category: string | null; timeline_at: Date };
 type TopicViewCount = { total: number; recent: number; latest: Date | null; latestItems: TopicLatestItem[] };
 type TopicCount = TopicViewCount & {
   slug: string; pages: number; indexable: boolean;
@@ -121,6 +124,23 @@ export function topicPickCondition(slug: string, now: Date) {
       AND ${topicPickScoreMean} >= ${SELECTION.topicPicks.floors[slug]})`;
 }
 
+/**
+ * The topic whose picks and order come from PsyBrain (SELECTION.psybrain): its papers belong here whatever
+ * their local tags, the local picks fill only the days it does not cover, and within a Beijing day its
+ * scores come first. `b` is the PsyBrain row of an article, when there is one.
+ */
+const isPsyBrainTopic = (slug: string) => slug === SELECTION.psybrain.topic;
+const PSYBRAIN_JOIN = sql`LEFT JOIN ${PSYBRAIN_ARTICLES} b ON b.article_id = p.article_id`;
+const PSYBRAIN_ORDER = sql`(p.timeline_at AT TIME ZONE 'Asia/Shanghai')::date DESC, b.score DESC NULLS LAST, p.timeline_at DESC, p.article_id DESC`;
+
+/** `picks` false keeps the global selection only (role views). The picks are an array so that both sides of the OR use an index. */
+function psyBrainTopicCondition(tags: string[], now: Date, picks = true) {
+  const { topic } = SELECTION.psybrain;
+  if (!picks) return sql`${selectedCondition(now)} AND p.tags && ${tags}::text[]`;
+  return sql`((p.tags && ${tags}::text[] AND ((${selectedCondition(now)}) OR (${topicPickCondition(topic, now)} AND p.timeline_at < ${localPicksUntil(now)})))
+    OR (p.article_id = ANY(ARRAY(SELECT article_id FROM ${PSYBRAIN_ARTICLES} t WHERE picked)) AND ${exportedPoolCondition(now)}))`;
+}
+
 /** Topic pages exist for every topic; only topics with enough content are listed and indexed. */
 export function topicPageCounts(): Promise<TopicCount[]> {
   return countsCache.get();
@@ -143,15 +163,19 @@ async function queryTopicCounts(): Promise<TopicCount[]> {
       WHERE ${topicPickPoolCondition(now)} AND ${topicPickAnalysisCondition()}
       ORDER BY timeline_at DESC, article_id DESC`,
   ]);
+  const psyBrainTopic = topics.find((t) => isPsyBrainTopic(t.slug));
+  const psyBrainItems = psyBrainTopic ? await sql<TopicCountItem[]>`
+    SELECT p.article_id, p.title, p.category, p.timeline_at FROM publications p ${PSYBRAIN_JOIN}
+    WHERE ${psyBrainTopicCondition(topicMatchTags(psyBrainTopic), now)} ORDER BY ${PSYBRAIN_ORDER}` : [];
   const recentFrom = now.getTime() - 30 * 86400_000;
   return topics.map((t) => {
     const match = new Set(topicMatchTags(t));
     const empty = (): TopicViewCount => ({ total: 0, recent: 0, latest: null, latestItems: [] });
     const views = { all: empty(), academic: empty(), industry: empty() };
     const hasPicks = Object.hasOwn(SELECTION.topicPicks.floors, t.slug);
-    for (const it of items) {
-      if (!it.selected && (!hasPicks || (it.coarse_mean ?? 0) < SELECTION.topicPicks.floors[t.slug])) continue;
-      if (!it.tags.some((tag) => match.has(tag))) continue;
+    const members: TopicCountItem[] = isPsyBrainTopic(t.slug) ? psyBrainItems : items.filter((it) =>
+      (it.selected || (hasPicks && (it.coarse_mean ?? 0) >= SELECTION.topicPicks.floors[t.slug])) && it.tags.some((tag) => match.has(tag)));
+    for (const it of members) {
       for (const view of ["all", "academic", "industry"] as const) {
         if (view !== "all" && !TRACK_CATEGORIES[view].some((c) => c === it.category)) continue;
         const count = views[view];
@@ -192,7 +216,10 @@ export async function listTopicSummaries(track?: TrackKey | null): Promise<Topic
 export interface TopicPage {
   topic: TopicSummary & { allTotal: number; subtags: Array<{ tag: string; total: number }>; related: Array<{ slug: string; name: string }> };
   items: FeedItemSummary[];
+  /** Listed for this field without being in the site's own selection. */
   fieldPickIds: string[];
+  /** Set on the topic whose picks and scores come from PsyBrain. */
+  psybrain: { url: string; syncedAt: string | null } | null;
   page: number;
   pageCount: number;
 }
@@ -204,37 +231,46 @@ export async function loadTopicPage(slug: string, page: number, filters: TopicFi
   if (!row || !Number.isInteger(page) || page < 1) return null;
   const tags = topicMatchTags(row);
   if (filters.tag && !tags.includes(filters.tag)) return null;
-  const match = filters.tag ? [filters.tag] : tags;
   const topics = await listTopicSummaries(filters.track);
   const topic = topics.find((t) => t.slug === slug);
   if (!topic) return null;
   const filterSql = sql`${trackCondition(filters.track)} ${regionCondition(filters.region)} ${roleCondition(filters.role, true)}`;
+  const psyBrain = isPsyBrainTopic(slug);
   // Role filters retain only their own globally selected set.
-  const pickCondition = filters.role ? sql`FALSE` : topicPickCondition(slug, now);
-  const selectionSql = sql`(${selectedCondition(now)}) OR (${pickCondition})`;
+  const member = psyBrain ? psyBrainTopicCondition(tags, now, !filters.role)
+    : sql`((${selectedCondition(now)}) OR (${filters.role ? sql`FALSE` : topicPickCondition(slug, now)})) AND p.tags && ${tags}::text[]`;
+  const join = psyBrain ? PSYBRAIN_JOIN : sql``;
+  const order = psyBrain ? PSYBRAIN_ORDER : sql`p.timeline_at DESC, p.article_id DESC`;
+  const tagged = filters.tag ? sql`p.tags @> ${[filters.tag]}::text[]` : sql`TRUE`;
   // Count every subtag in the same filtered scope as all_total, independently of the active tag.
   const subtagCounts = tags.reduce(
     (counts, tag) => sql`${counts} || jsonb_build_object(${tag}::text, count(*) FILTER (WHERE p.tags @> ${[tag]}::text[])::int)`,
     sql`'{}'::jsonb`,
   );
   const [{ total, all_total, subtag_totals }] = await sql<{ total: number; all_total: number; subtag_totals: Record<string, number> }[]>`
-    SELECT count(*) FILTER (WHERE p.tags && ${match}::text[])::int AS total, count(*)::int AS all_total,
+    SELECT count(*) FILTER (WHERE ${tagged})::int AS total, count(*)::int AS all_total,
       ${subtagCounts} AS subtag_totals FROM publications p
-    WHERE (${selectionSql}) AND p.tags && ${tags}::text[] ${filterSql}`;
+    WHERE ${member} ${filterSql}`;
   const totalCount = Number(total);
   const pageCount = Math.max(1, Math.ceil(totalCount / TOPIC_PAGE_SIZE));
   if (page < 1 || page > pageCount) return null;
   // Page the combined set first, then hydrate only those rows through the public projection.
   const rows = await sql<ItemRow[]>`
     WITH page AS (
-      SELECT p.article_id FROM publications p
-      WHERE (${selectionSql}) AND p.tags && ${match}::text[] ${filterSql}
-      ORDER BY p.timeline_at DESC, p.article_id DESC
+      SELECT p.article_id FROM publications p ${join}
+      WHERE ${member} ${filterSql} AND ${tagged}
+      ORDER BY ${order}
       LIMIT ${TOPIC_PAGE_SIZE} OFFSET ${(page - 1) * TOPIC_PAGE_SIZE})
-    SELECT ${ITEM_COLUMNS} ${ITEM_FROM} WHERE p.article_id IN (SELECT article_id FROM page)
-    ORDER BY p.timeline_at DESC, p.article_id DESC`;
+    SELECT ${ITEM_COLUMNS} ${ITEM_FROM} ${join} WHERE p.article_id IN (SELECT article_id FROM page)
+    ORDER BY ${order}`;
   const related = row.related.map((r) => topics.find((t) => t.slug === r)).filter((t): t is TopicSummary => !!t).map((t) => ({ slug: t.slug, name: t.name }));
   const subtags = tags.length > 1 ? tags.map((tag) => ({ tag, total: subtag_totals[tag] ?? 0 })) : [];
   const fieldPickIds = rows.filter((row) => !row.selected).map((row) => row.id);
-  return { topic: { ...topic, total: totalCount, allTotal: Number(all_total), subtags, related }, items: rows.map(toFeedItemSummary), fieldPickIds, page, pageCount };
+  const [refs, syncedAt] = psyBrain ? await Promise.all([loadPsyBrainRefs(rows.map((row) => row.id), now), psyBrainSyncedAt()]) : [new Map<string, PsyBrainRef>(), null];
+  const items = (await withDiscussions(rows.map(toFeedItemSummary), now)).map((item) => {
+    const ref = refs.get(item.id);
+    return ref ? { ...item, psybrain: ref } : item;
+  });
+  return { topic: { ...topic, total: totalCount, allTotal: Number(all_total), subtags, related }, items, fieldPickIds,
+    psybrain: psyBrain ? { url: PSYBRAIN_URL, syncedAt: syncedAt?.toISOString() ?? null } : null, page, pageCount };
 }

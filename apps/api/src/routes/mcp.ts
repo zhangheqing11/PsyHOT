@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { industryRolesOn, REGION_KEYS, ROLE_KEYS, ROLE_LABELS, TRACK_KEYS, PUBLIC_API_CATEGORY_KEYS } from "@aihot/contracts/taxonomy";
+import { FEATURES } from "@aihot/industry/features";
 import { SITE, withSubject } from "@aihot/industry/site";
 import { config } from "@aihot/backend/config";
 import { MCP_TOOL_NAMES as T } from "@aihot/contracts/mcp";
@@ -54,6 +55,8 @@ function safe<A>(tool: string, run: (args: A) => Promise<ReturnType<typeof ok> |
 
 const category = z.enum(PUBLIC_API_CATEGORY_KEYS).optional().describe(`Optional category: ${PUBLIC_API_CATEGORY_KEYS.join(", ")}.`);
 const track = z.enum(TRACK_KEYS).optional().describe("Optional view: academic or industry.");
+// The view parameter exists only while FEATURES.tracks is on.
+const trackInput = (FEATURES.tracks ? { track } : {}) as { track: typeof track };
 const region = z.enum(REGION_KEYS).optional().describe("Optional source region: domestic or international.");
 const role = z.enum(ROLE_KEYS).optional().describe(`Optional practitioner role the industry item affects: ${ROLE_KEYS.map((key) => `${key} (${ROLE_LABELS[key]})`).join(", ")}. Only industry items have roles.`);
 
@@ -64,7 +67,7 @@ const LATEST_INPUT = z.strictObject({
   window: z.enum(["24h", "7d"]).default("24h").describe("Time window. Use 24h for a current briefing and 7d for a weekly view."),
   mode: z.enum(["selected", "all"]).default("selected").describe("selected returns editorial picks; all returns every public item."),
   category,
-  track,
+  ...trackInput,
   region,
   limit: z.number().int().min(1).max(30).default(10).describe("Maximum number of results, from 1 to 30."),
 });
@@ -72,7 +75,7 @@ const SEARCH_INPUT = z.strictObject({
   q: z.string().min(2).max(200).describe("Search query, 2 to 200 characters."),
   window: z.enum(["24h", "7d"]).default("7d").describe("Search window. Defaults to the latest 7 days."),
   category,
-  track,
+  ...trackInput,
   region,
   limit: z.number().int().min(1).max(30).default(10).describe("Maximum number of results, from 1 to 30."),
 });
@@ -80,7 +83,7 @@ const SEARCH_INPUT = z.strictObject({
 const LATEST_ROLE_INPUT = LATEST_INPUT.extend({ role });
 const SEARCH_ROLE_INPUT = SEARCH_INPUT.extend({ role });
 const HOT_INPUT = z.strictObject({
-  track,
+  ...trackInput,
   limit: z.number().int().min(1).max(10).default(10).describe("Maximum number of current topics, from 1 to 10."),
 });
 const STORY_INPUT = z.strictObject({

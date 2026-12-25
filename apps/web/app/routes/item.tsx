@@ -10,11 +10,13 @@ import { fullDateTime, relativeTime } from "../lib/format";
 import { markRead } from "../lib/local-state";
 import { SelectedBadge } from "../components/ui/Badge";
 import { ScoreLabel } from "../components/ui/Score";
+import { PsyBrainScore } from "../components/ui/PsyBrainScore";
 import { PillTabs } from "../components/ui/Tabs";
 import { ArticleLayout, RailSection } from "../components/ui/Page";
 import { Menu, MenuItem } from "../components/ui/Menu";
 import { StarButton } from "../features/feed/parts";
 import { GroupSources } from "../features/feed/ReadingGroup";
+import { DiscussionList } from "../features/feed/Discussions";
 import { StoryFollowups } from "../features/item/StoryFollowups";
 import { MediaGallery } from "../features/item/MediaGallery";
 import { QuotedPost } from "../features/item/QuotedPost";
@@ -130,6 +132,8 @@ export default function ItemPage() {
   const showOutline = item.outline.length >= 3;
   const originalLabel = isX ? "在 X 查看原推" : "打开原文";
 
+  // From a report to the paper it covers (the other direction is the discussions below).
+  const papers = (item.paperLinks ?? []).filter((p) => p.relation === "paper");
   const related = item.relatedStories.filter((s) => s.publicId !== item.story?.publicId);
 
   const back = () => {
@@ -185,10 +189,11 @@ export default function ItemPage() {
       {moreMenu}
     </div>
   );
-  const verdict = (item.selected || (showScore && item.score !== null)) && (
-    <div className="flex items-center gap-2">
+  const verdict = (item.selected || (showScore && item.score !== null) || item.psybrain) && (
+    <div className="flex flex-wrap items-center gap-2">
       {item.selected && <SelectedBadge />}
       {showScore && <ScoreLabel score={item.score} />}
+      {item.psybrain && <PsyBrainScore psybrain={item.psybrain} place="item" paperId={item.id} />}
     </div>
   );
 
@@ -302,6 +307,11 @@ export default function ItemPage() {
                 <ScoreLabel score={item.score} />
               </span>
             )}
+            {item.psybrain && (
+              <span className="ml-1 lg:hidden">
+                <PsyBrainScore psybrain={item.psybrain} place="item" paperId={item.id} />
+              </span>
+            )}
           </div>
           {!isX && <h1 className="text-[26px] font-bold leading-[1.38] tracking-[-0.01em] text-ink lg:text-[32px] lg:leading-[1.34] xl:text-[36px] xl:leading-[1.3]">{item.title}</h1>}
           {!isX && item.originalTitle && <p className="mt-2.5 text-[14px] leading-relaxed text-ink-4">{item.originalTitle}</p>}
@@ -319,6 +329,27 @@ export default function ItemPage() {
             <section className="mt-6 border-t border-line pt-4 lg:hidden">
               <div className="mb-1 text-[12px] font-semibold text-ink-3">推荐理由</div>
               <p className="text-[15px] leading-[1.75] text-ink-2">{item.reason}</p>
+            </section>
+          )}
+
+          {papers.length > 0 && (
+            <section className="mt-6 border-t border-line pt-4">
+              <h2 className="mb-1 text-[14px] font-semibold text-ink">报道的论文</h2>
+              <ul className="divide-y divide-line-soft">
+                {papers.map((p) => (
+                  <li key={p.id}>
+                    <Link to={`/items/${p.id}`} className="block py-2.5 text-[14px] leading-relaxed text-ink-2 hover:text-accent">
+                      {p.title} <span className="text-[12px] text-ink-4">{p.source}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!!item.discussions?.length && (
+            <section className="mt-6 border-t border-line pt-4">
+              <h2 className="mb-1 text-[14px] font-semibold text-ink">解读与讨论 <span className="num text-[12.5px] font-normal text-ink-4">{item.discussions.length}</span></h2>
+              <DiscussionList discussions={item.discussions} />
             </section>
           )}
 

@@ -64,10 +64,11 @@ test("the eight sources are valid seed entries with the intended attributes", ()
   assert.ok(journalMarkers.includes("psychiatr") && journalMarkers.includes("chatbot"));
   for (const word of ["stress", "emotional", "cognition"]) assert.ok(!journalMarkers.includes(word), `${word} is too common in medical AI`);
   // The two psychology journals take everything; JMIR Mental Health reads Crossref because its RSS is refused from the server.
+  // By online date and with an abstract: by creation date half the list is manuscripts still under review.
   assert.equal(seed("json-jmir-mental-health").config.ingestNoiseFilter, undefined);
   assert.equal(seed("rss-npj-mental-health-research").config.ingestNoiseFilter, undefined);
-  assert.equal(seed("json-jmir-mental-health").config.url, "https://api.crossref.org/journals/2368-7959/works?sort=created&order=desc&rows=25&select=title,DOI,URL,created,abstract");
-  assert.equal(seed("json-jmir-ai").config.url, "https://api.crossref.org/journals/2817-1705/works?sort=created&order=desc&rows=25&select=title,DOI,URL,created,abstract");
+  assert.equal(seed("json-jmir-mental-health").config.url, "https://api.crossref.org/journals/2368-7959/works?sort=published-online&order=desc&rows=25&filter=has-abstract:true&select=title,DOI,created,published-online,abstract");
+  assert.equal(seed("json-jmir-ai").config.url, "https://api.crossref.org/journals/2817-1705/works?sort=published-online&order=desc&rows=25&filter=has-abstract:true&select=title,DOI,created,published-online,abstract");
 });
 
 test("arXiv: the feed text the filter reads starts with the announce type, so only new papers pass", () => {

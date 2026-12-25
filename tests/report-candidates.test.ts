@@ -13,15 +13,15 @@ const T = tag();
 const SOURCE = `test-report-boundary-${T}`;
 const provider = await stub((hit) => ({
   id: `report-boundary-${T}-${hit}`,
-  choices: [{ message: { content: JSON.stringify({ academic: { title: "测试导语", leadParagraph: "测试摘要", highlights: [1] }, industry: null }) } }],
+  choices: [{ message: { content: JSON.stringify({ title: "测试导语", leadParagraph: "测试摘要", highlights: [1] }) } }],
   usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
 }));
 process.env.DEEPSEEK_BASE_URL = `${provider.url}/v1`;
 process.env.DEEPSEEK_API_KEY = "test-key";
 
 before(async () => {
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at)
-            VALUES (${SOURCE}, 'Report boundary test', 'rss', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at)
+            VALUES (${SOURCE}, 'Report boundary test', 'rss', 'literature', 'T1', 'editorial', '2100-01-01')`;
 });
 after(async () => {
   await sql`DELETE FROM reports WHERE kind = 'daily' AND key IN ('2020-01-02', '2020-01-03', '2020-01-04', '2020-01-05')`;
@@ -88,6 +88,9 @@ test("reports assign delayed and boundary releases to the period readers first s
   assert.equal(items("2020-01-02").has(groupedBefore), true);
   assert.equal(items("2020-01-02").has(delayed), false);
   assert.equal(items("2020-01-02").has(atBoundary), false);
+  // A paper found through a report of last month is released today, but is not today's news.
+  const old = await selected("found-late", "2019-12-20T10:00:00Z", "2020-01-02T03:00:00Z");
+  assert.ok(!(await candidates(boundary, new Date("2020-01-03T00:00:00Z"))).some((c) => c.itemId === old));
   assert.equal(items("2020-01-02").has(groupedLate), false);
   assert.equal(items("2020-01-03").has(onTime), false);
   assert.equal(items("2020-01-03").has(groupedBefore), false);

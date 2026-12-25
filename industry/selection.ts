@@ -42,6 +42,21 @@ export const SELECTION = {
     },
   } as { minSum: number; minCred: number; floors: Record<string, number> },
   /**
+   * “认知与脑科学”主题由 PsyBrain 决定入选和分数，这里是 PsyHOT 加的读者条件（2026-12-25 站长确定）：只收人类
+   * 研究，不收工具、数据集和方法论文，PsyBrain 评分至少 65，按它发现论文的北京日期每天最多 2 篇。
+   * PsyBrain 的 design 把工具、数据集、方法都标成 method；元分析和综述是 meta，保留。species 的 multi 多是
+   * 跨物种或通用工具，不算人类研究。取值见 docs/psybrain-sync.md。
+   * 超过 staleHours 没同步成功，这个主题就用回本地的领域补选（topicPicks）。
+   */
+  psybrain: {
+    topic: "cognition-neuro",
+    minScore: 65,
+    perDay: 2,
+    species: "human",
+    excludedDesigns: ["method"] as string[],
+    staleHours: 72,
+  },
+  /**
    * 业界角色门槛来自 2026-11-08 导师标注与近四周离线测试，每个角色每周约 1–2 条。
    * 由 features.ts 的 industryRoleScoring 统一控制角色精选、热点通道与网站评分展示。
    */

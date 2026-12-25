@@ -7,6 +7,11 @@ import { PillTabs } from "../../components/ui/Tabs";
 type Abstract = NonNullable<SiteItemDetail["abstract"]>;
 type Language = "zh" | "original";
 
+const SOURCE_LABEL: Record<string, string> = {
+  stored_html: "期刊原文", publisher_html: "期刊原文", source: "信源摘要", openalex: "OpenAlex", europepmc: "Europe PMC", crossref: "Crossref",
+  osf: "OSF", arxiv: "arXiv", biorxiv: "bioRxiv", medrxiv: "medRxiv",
+};
+
 export function AbstractSection({ abstract, initialLanguage = "zh" }: { abstract: Abstract; initialLanguage?: Language }) {
   const both = !!abstract.translation && !!abstract.original;
   const [language, setLanguage] = useState<Language>(
@@ -25,8 +30,7 @@ export function AbstractSection({ abstract, initialLanguage = "zh" }: { abstract
   );
 
   const translated = language === "zh" && abstract.translationStatus === "translated" && !!abstract.translation;
-  const sourceLabel = abstract.source === "stored_html" || abstract.source === "publisher_html"
-    ? "期刊原文" : abstract.source === "source" ? "信源摘要" : abstract.source;
+  const sourceLabel = abstract.source && (SOURCE_LABEL[abstract.source] ?? abstract.source);
   const label = translated ? "摘要 · AI 翻译" : language === "original" && both ? "摘要 · 原文" : "摘要";
 
   return (

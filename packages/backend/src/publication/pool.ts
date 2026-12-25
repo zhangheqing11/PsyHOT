@@ -6,6 +6,7 @@ import {
   categoryCondition, channelCondition, ITEM_COLUMNS, ITEM_FROM, listedCondition, regionCondition, roleCondition, tagCondition, toFeedItemSummary, topicCondition, trackCondition,
   type ItemRow,
 } from "./items.ts";
+import { withDiscussions } from "./paper-context.ts";
 
 export const POOL_PAGE_SIZE = 40;
 export const POOL_MAX_PAGES = 50;
@@ -202,7 +203,7 @@ export async function loadPool(query: PoolQuery): Promise<PoolResponse> {
       ...(query.region ? { region: query.region } : {}),
       ...(query.role ? { role: query.role } : {}),
     },
-    items: rows.map(toFeedItemSummary),
+    items: await withDiscussions(rows.map(toFeedItemSummary), now),
     page,
     pageCount: Math.min(POOL_MAX_PAGES, Math.max(1, Math.ceil(total / POOL_PAGE_SIZE))),
     total,

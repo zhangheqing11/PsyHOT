@@ -90,8 +90,8 @@ async function until(check: () => Promise<boolean>, label: string) {
 }
 
 before(async () => {
-  await sql`INSERT INTO sources (id,name,kind,tier,participation_mode,next_fetch_at)
-    VALUES (${SOURCE},'Analysis shutdown','rss','T1','editorial','2100-01-01')`;
+  await sql`INSERT INTO sources (id,name,kind,content_role,tier,participation_mode,next_fetch_at)
+    VALUES (${SOURCE},'Analysis shutdown','rss','literature','T1','editorial','2100-01-01')`;
 });
 after(async () => {
   active?.scoreAnswer.open(); active?.structureAnswer.open(); active?.writingAnswer?.open(); active?.dimsAnswer?.open();

@@ -10,6 +10,7 @@ import {
   ITEM_COLUMNS, ITEM_FROM, categoryCondition, channelCondition, regionCondition, roleCondition, selectedCondition, tagCondition, toFeedItemSummary, topicCondition, trackCondition,
   type ItemRow,
 } from "./items.ts";
+import { withDiscussions } from "./paper-context.ts";
 
 export interface TimelineQuery extends TimelineFilters {
   cursor?: string | null;
@@ -186,11 +187,13 @@ export async function loadTimeline(q: TimelineQuery): Promise<Omit<TimelineRespo
   const rows = new Map(planned.length ? (await sql<ItemRow[]>`
     SELECT ${ITEM_COLUMNS} ${ITEM_FROM} WHERE p.article_id IN ${sql(planned.map((p) => p.id))}
       AND ${selectedCondition(now)} ${filterSql(q)}`).map((row) => [row.id, row]) : []);
+  const items = new Map((await withDiscussions([...rows.values()].map(toFeedItemSummary), now)).map((item) => [item.id, item]));
   const cards: TimelineCard[] = planned.flatMap(({ id, key, anchorAt, group }) => {
     const row = rows.get(id);
-    if (!row) return [];
+    const item = items.get(id);
+    if (!row || !item) return [];
     if (group) group.story = row.story_public_id ? { publicId: row.story_public_id, title: row.story_title ?? "" } : null;
-    return [{ key, anchorAt, item: toFeedItemSummary(row), group }];
+    return [{ key, anchorAt, item, group }];
   });
 
   // Day header counts for the days on this page, over the full grouped set.

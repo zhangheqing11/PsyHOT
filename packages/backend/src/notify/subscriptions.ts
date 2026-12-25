@@ -47,6 +47,9 @@ export function normalizeEmail(raw: string): string | null {
   return `${s.slice(0, at)}@${s.slice(at + 1).toLowerCase()}`;
 }
 
+/** What an address reads: until the tracks switch is on there is only the whole report. */
+const trackNow = (track: SubscriptionTrack): SubscriptionTrack => (FEATURES.tracks ? track : "combined");
+
 /** zh***@163.com: enough for its owner to recognise, not the whole address. */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf("@");
@@ -73,8 +76,7 @@ export async function subscribe(rawEmail: string, ip: string, rawTrack: unknown 
   const email = normalizeEmail(rawEmail);
   if (!email) throw new SubscriptionRejected(400, "invalid_email", "邮箱地址格式不对，请检查一下。");
   if (!isSubscriptionTrack(rawTrack)) throw new SubscriptionRejected(400, "invalid_track", "订阅内容的选择不对，请重新选择。");
-  // Until the tracks switch is on there is only the whole report.
-  const track: SubscriptionTrack = FEATURES.tracks ? rawTrack : "combined";
+  const track = trackNow(rawTrack);
   rateLimit(ip || "unknown");
 
   const sending = await sql.begin(async (tx) => {
@@ -116,19 +118,20 @@ export async function confirmSubscription(token: string): Promise<{ email: strin
   const [row] = await sql<{ email: string; track: SubscriptionTrack }[]>`
     UPDATE email_subscribers SET status = 'active', confirmed_at = coalesce(confirmed_at, now()), updated_at = now()
     WHERE token = ${token} RETURNING email, track`;
-  return row ? { email: maskEmail(row.email), track: row.track } : null;
+  return row ? { email: maskEmail(row.email), track: trackNow(row.track) } : null;
 }
 
 /** The address behind a token (masked) and what it reads, for the page that changes it; null for an unknown token. */
 export async function subscriptionPreference(token: string): Promise<{ email: string; track: SubscriptionTrack } | null> {
   const [row] = await sql<{ email: string; track: SubscriptionTrack }[]>`SELECT email, track FROM email_subscribers WHERE token = ${token}`;
-  return row ? { email: maskEmail(row.email), track: row.track } : null;
+  return row ? { email: maskEmail(row.email), track: trackNow(row.track) } : null;
 }
 
-/** Changes what the address reads from the next issue on; false for an unknown token. */
-export async function setSubscriptionTrack(token: string, track: SubscriptionTrack): Promise<boolean> {
+/** Changes what the address reads from the next issue on; returns what is kept, null for an unknown token. */
+export async function setSubscriptionTrack(token: string, wanted: SubscriptionTrack): Promise<SubscriptionTrack | null> {
+  const track = trackNow(wanted);
   const rows = await sql`UPDATE email_subscribers SET track = ${track}, updated_at = now() WHERE token = ${token} RETURNING id`;
-  return rows.length > 0;
+  return rows.length > 0 ? track : null;
 }
 
 /** Deletes the address the token belongs to (and its delivery records); true when there was one. */
@@ -171,7 +174,7 @@ export async function sendDailyEmails(now = new Date()): Promise<{ key: string; 
   let notices = 0;
   for (const s of due) {
     if (shutdownSignal.signal.aborted) break; // the next run continues
-    const report = (await reportFor(FEATURES.tracks ? s.track : "combined"))!;
+    const report = (await reportFor(trackNow(s.track)))!;
     const mail = dailyEmail(report, unsubscribeUrl(s.token));
     // An issue with nothing in it for this subscriber's track is not sent to them.
     if (!mail) continue;

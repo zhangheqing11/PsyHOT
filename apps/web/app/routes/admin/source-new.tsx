@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 import type { Route } from "./+types/source-new";
 import { useAdminAction } from "../../features/admin/action";
 import { bj } from "../../features/admin/format";
-import { KIND_LABEL, MODE_LABEL, REGION_LABEL, TIER_LABEL, TRACK_LABEL } from "../../features/admin/labels";
+import { CONTENT_ROLE_LABEL, KIND_LABEL, MODE_LABEL, REGION_LABEL, TIER_LABEL, TRACK_LABEL } from "../../features/admin/labels";
 import { AdminPage, Button, Card, Empty, Field, Input, Select, Textarea } from "../../features/admin/ui";
 
 export const meta: Route.MetaFunction = () => [{ title: `新建信源 · ${SITE.name} 后台` }];
@@ -27,7 +27,7 @@ interface Preview {
 export default function NewSource() {
   const navigate = useNavigate();
   const { run, pending } = useAdminAction();
-  const [form, setForm] = useState({ id: "", name: "", kind: "rss", tier: "T2", participation_mode: "editorial", interval_minutes: 30, first_party: false, site_fulltext: true, syndicate_fulltext: false, tags: "", track: "mixed", region: "" });
+  const [form, setForm] = useState({ id: "", name: "", kind: "rss", tier: "T2", participation_mode: "editorial", interval_minutes: 30, first_party: false, site_fulltext: true, syndicate_fulltext: false, tags: "", track: "mixed", content_role: "coverage", region: "" });
   const [config, setConfig] = useState(JSON.stringify(TEMPLATES.rss, null, 2));
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -77,6 +77,11 @@ export default function NewSource() {
             <Field label="等级">
               <Select value={form.tier} onChange={(e) => setForm({ ...form, tier: e.target.value })}>
                 {Object.entries(TIER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </Select>
+            </Field>
+            <Field label="内容性质" hint="报道与解读不单独成条，只附在对应论文下">
+              <Select value={form.content_role} onChange={(e) => setForm({ ...form, content_role: e.target.value })}>
+                {Object.entries(CONTENT_ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>
             </Field>
             <Field label="视角" hint="学界、业界信源的条目只能归入这一边的类别">

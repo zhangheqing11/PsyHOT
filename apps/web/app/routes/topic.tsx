@@ -10,6 +10,9 @@ import { EmptyState, MoreLink } from "../components/ui/Page";
 import { PillTabs, PlainTabs } from "../components/ui/Tabs";
 import { hrefWith, MobileFilters, TrackTabs } from "../features/feed/Filters";
 import { topicAliasRedirect } from "../lib/topic-alias";
+import { countPsyBrain, psyBrainHref } from "../lib/psybrain";
+import { usePsyBrainView } from "../components/ui/PsyBrainScore";
+import { IconArrowUpRight } from "../components/icons";
 
 /** Topic selections: shared caches keep the page as long as its api answer (one minute). */
 export function headers() {
@@ -21,6 +24,8 @@ interface TopicPageData {
     subtags: Array<{ tag: string; total: number }>; related: Array<{ slug: string; name: string }> };
   items: FeedItemSummary[];
   fieldPickIds: string[];
+  /** Set on the topic whose picks and scores come from PsyBrain. */
+  psybrain?: { url: string; syncedAt: string | null } | null;
   page: number;
   pageCount: number;
 }
@@ -59,9 +64,23 @@ export function meta({ loaderData }: Route.MetaArgs) {
   });
 }
 
+/** Where this topic's scores come from, and the way to the rest of them. */
+function PsyBrainNote({ url }: { url: string }) {
+  const ref = usePsyBrainView<HTMLAnchorElement>("header", null);
+  return (
+    <p className="mt-3 max-w-[640px] text-[13px] leading-[1.75] text-ink-3">
+      神经科学论文由 PsyBrain 打分，这里只收其中的人类研究。点蓝色分数，去 PsyBrain 看这篇论文。{" "}
+      <a ref={ref} href={psyBrainHref(url, "header")} target="_blank" rel="noopener" onClick={() => countPsyBrain("click", "header", null)}
+        className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-psybrain hover:underline">
+        去 PsyBrain 看全部 <IconArrowUpRight size={12} />
+      </a>
+    </p>
+  );
+}
+
 export default function TopicPage() {
   const { data, track, region, tag } = useLoaderData<typeof loader>();
-  const { topic, items, fieldPickIds, page, pageCount } = data;
+  const { topic, items, fieldPickIds, psybrain, page, pageCount } = data;
   const [params] = useSearchParams();
   const base = `/topics/${topic.slug}`;
   const href = (p: number) => {
@@ -85,6 +104,7 @@ export default function TopicPage() {
           </span>
         </div>
         <p className="mt-1 max-w-[640px] text-[13px] leading-relaxed text-ink-3">{topic.definition}</p>
+        {psybrain && <PsyBrainNote url={psybrain.url} />}
         <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1">
           <span className="text-[12.5px] text-ink-4">
             <span className="num mr-1 text-[20px] font-bold text-ink">{topic.total.toLocaleString("zh-CN")}</span>条{topic.hasPicks ? "领域精选" : "精选"}
@@ -121,7 +141,7 @@ export default function TopicPage() {
       <div className="mb-1 mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-[18px] font-bold text-ink">{topic.hasPicks ? "领域精选" : "最新精选"}</h2>
-          {topic.hasPicks && <p className="text-[12px] text-ink-4">全站精选，加上本领域评分靠前的内容</p>}
+          {topic.hasPicks && <p className="text-[12px] text-ink-4">{psybrain ? "全站精选，加上 PsyBrain 评分靠前的论文" : "全站精选，加上本领域评分靠前的内容"}</p>}
         </div>
         {items.length > 0 && (
           <span className="num text-[12px] text-ink-4">

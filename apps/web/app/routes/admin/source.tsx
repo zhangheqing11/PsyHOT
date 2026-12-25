@@ -5,7 +5,7 @@ import type { Route } from "./+types/source";
 import { adminGet } from "../../lib/admin.server";
 import { useAdminAction } from "../../features/admin/action";
 import { bj, duration, num } from "../../features/admin/format";
-import { HEALTH_LABEL, KIND_LABEL, MODE_LABEL, TIER_LABEL, VISIBILITY_LABEL, REGION_LABEL, TRACK_LABEL } from "../../features/admin/labels";
+import { HEALTH_LABEL, KIND_LABEL, CONTENT_ROLE_LABEL, MODE_LABEL, TIER_LABEL, VISIBILITY_LABEL, REGION_LABEL, TRACK_LABEL } from "../../features/admin/labels";
 import { AdminPage, Badge, Button, Card, DataTable, Dot, Empty, Field, healthTone, Input, Json, KV, ReasonDialog, Select, Stat, Textarea, Time } from "../../features/admin/ui";
 
 interface Source {
@@ -19,6 +19,7 @@ interface Source {
   tier: string;
   participation_mode: string;
   track: string;
+  content_role: string;
   region: string | null;
   signal_group_id: string | null;
   interval_minutes: number;
@@ -65,7 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `${loaderData?.source.name ?? "信源"} · ${SITE.name} 后台` }];
 
-type Draft = Pick<Source, "name" | "interval_minutes" | "tier" | "participation_mode" | "track" | "region" | "signal_group_id" | "first_party" | "owner_entity_id" | "site_fulltext" | "syndicate_fulltext"> & { tags: string; config: string };
+type Draft = Pick<Source, "name" | "interval_minutes" | "tier" | "participation_mode" | "track" | "content_role" | "region" | "signal_group_id" | "first_party" | "owner_entity_id" | "site_fulltext" | "syndicate_fulltext"> & { tags: string; config: string };
 
 function draftOf(s: Source): Draft {
   return {
@@ -74,6 +75,7 @@ function draftOf(s: Source): Draft {
     tier: s.tier,
     participation_mode: s.participation_mode,
     track: s.track,
+    content_role: s.content_role,
     region: s.region,
     signal_group_id: s.signal_group_id,
     first_party: s.first_party,
@@ -220,6 +222,11 @@ export default function SourceDetail({ loaderData }: Route.ComponentProps) {
               <Field label="等级">
                 <Select value={draft.tier} onChange={(e) => setDraft({ ...draft, tier: e.target.value })}>
                   {Object.entries(TIER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </Select>
+              </Field>
+              <Field label="内容性质" hint="报道与解读不单独成条，只附在对应论文下">
+                <Select value={draft.content_role} onChange={(e) => setDraft({ ...draft, content_role: e.target.value })}>
+                  {Object.entries(CONTENT_ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </Select>
               </Field>
               <Field label="视角" hint="学界、业界信源的条目只能归入这一边的类别">

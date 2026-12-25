@@ -10,7 +10,7 @@ import type { FeedItemSummary, SiteItemDetail } from "@aihot/contracts/site";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 let vite: ViteDevServer;
-let switches: { industryRoleScoring: boolean };
+let switches: { industryRoles: boolean; industryRoleScoring: boolean };
 let FeedItem: any;
 let ItemPage: any;
 const item: FeedItemSummary = {
@@ -23,11 +23,12 @@ before(async () => {
   vite = await createServer({ configFile: false, root, appType: "custom", server: { middlewareMode: true },
     ssr: { external: ["react", "react-dom", "react-router", "@aihot/contracts", "@aihot/industry"] }, optimizeDeps: { noDiscovery: true } });
   const { FEATURES } = await vite.ssrLoadModule("@aihot/industry/features");
-  switches = FEATURES as unknown as { industryRoleScoring: boolean };
+  switches = FEATURES as unknown as { industryRoles: boolean; industryRoleScoring: boolean };
+  switches.industryRoles = true;
   FeedItem = (await vite.ssrLoadModule("/app/features/feed/FeedItem.tsx")).FeedItem;
   ItemPage = (await vite.ssrLoadModule("/app/routes/item.tsx")).default;
 });
-after(async () => { switches.industryRoleScoring = false; await vite?.close(); });
+after(async () => { switches.industryRoles = switches.industryRoleScoring = false; await vite?.close(); });
 const card = (data = item, showTags = true) => renderToStaticMarkup(createElement(MemoryRouter, {}, createElement(FeedItem, { item: data, showTags })));
 function detail(data = item) {
   const full: SiteItemDetail = { ...data, revision: 1, originalTitle: null, discoveredAt: data.timelineAt, source: { ...data.source, id: "test", kind: "rss", firstParty: true, iconUrl: null },

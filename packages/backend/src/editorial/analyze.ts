@@ -7,7 +7,8 @@
 //   3. writing: the Chinese title, summary and reason by the content understanding for selected and
 //      near-selected items, by the cheaper title/summary prompts for the rest;
 //   4. structure (no reader-facing text): category, tags, subject companies and the fact frame the
-//      topics and the event grouping need; it runs beside the scoring.
+//      topics and the event grouping need; it runs beside the scoring. An official notice is structured
+//      first: outside the categories a notice may stand in, it is neither scored nor written.
 // Material with only a title or a feed summary has its article page fetched before it is judged.
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -21,6 +22,7 @@ import { collapseWhitespace } from "../lib/text.ts";
 import { modelFor } from "./models.ts";
 import { buildMaterial, firstImagePart, loadAnalyzeInput, type AnalyzeInputArticle } from "./input.ts";
 import { pageFetchable } from "../content/extract.ts";
+import { inResearchScope, type ContentRole } from "../publication/rules.ts";
 import { shutdownSignal } from "../jobs/queue.ts";
 import {
   buildArticlePrompt, buildLongTweetPrompt, buildShortTweetPrompt, finalizeCopy, isShortTweetInput, looksZh, MAX_BODY_CHARS, missingEvidence, thinMaterial,
@@ -29,7 +31,7 @@ import {
 } from "./writing.ts";
 import {
   CATEGORY_BY_ITEM_TYPE, CATEGORY_TAGS, categoryForSource, ENTITIES, ENTITY_TAGS, ITEM_TYPES, normalizeTags, TOPIC_TAGS,
-  trackGuide, trackOfCategory,
+  trackGuide, trackOfCategory, zhCount,
 } from "./vocabulary.ts";
 import { systemOne } from "../providers/typesafe.ts";
 import { JEV_ROLE_QUESTIONS, jevRoleValues, calculateJevRoleScores, type JevRoleScoringValues } from "./roles-jev.ts";
@@ -37,9 +39,9 @@ import { promptText, promptVersion } from "./prompts.ts";
 
 export { buildMaterial, loadAnalyzeInput, type AnalyzeInputArticle };
 
-// The role and impact guides are filled into the structure prompt from the pack's vocabulary (not from the
-// file), so they are part of its version: rewording a role's guide makes older results rerunnable.
-const STRUCTURE_VOCABULARY_VERSION = createHash("sha256").update(JSON.stringify([PRACTITIONER_ROLES, IMPACT_TYPES])).digest("hex").slice(0, 10);
+// The category, role and impact guides are filled into the structure prompt from the pack's vocabulary (not
+// from the file), so they are part of its version: rewording a guide makes older results rerunnable.
+const STRUCTURE_VOCABULARY_VERSION = createHash("sha256").update(JSON.stringify([CATEGORIES, PRACTITIONER_ROLES, IMPACT_TYPES])).digest("hex").slice(0, 10);
 
 export const PROMPT_VERSIONS = {
   prefilter: promptVersion("prefilter"),
@@ -50,7 +52,7 @@ export const PROMPT_VERSIONS = {
     : promptVersion("selection-roles"),
   understand: promptVersion("understand"),
   summarize: promptVersion("summarize-article", "summarize-article-empty", "summarize-short-post", "summarize-short-post-quoted", "summarize-long-post", "summarize-long-post-quoted", "identity-context"),
-  structure: `${promptVersion("structure")}+roles@${STRUCTURE_VOCABULARY_VERSION}`,
+  structure: `${promptVersion("structure")}+vocabulary@${STRUCTURE_VOCABULARY_VERSION}`,
 } as const;
 /** Every step's prompt, as stored on each judgement. */
 export const SELECTION_PROMPT_VERSION = [PROMPT_VERSIONS.prefilter, PROMPT_VERSIONS.score].join("+");
@@ -201,13 +203,11 @@ const UnderstandSchema = z.object({
 
 const SummarizeSchema = z.object({ titleZh: z.string(), summaryZh: z.string(), bodyZh: z.string() });
 
-const ZH_COUNT = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
-
 /** The structure step's prompt (it writes nothing a reader sees), filled from the pack's vocabulary. */
 export const STRUCTURE_SYSTEM = promptText("structure", {
   roleGuide: PRACTITIONER_ROLES.map((r) => `- ${r.key}（${r.label}）：${r.guide}`).join("\n"),
   impactGuide: IMPACT_TYPES.map((i) => `- ${i.key}（${i.label}）：${i.guide}`).join("\n"),
-  categoryCount: ZH_COUNT[CATEGORIES.length] ?? String(CATEGORIES.length),
+  categoryCount: zhCount(CATEGORIES.length),
   academicGuide: trackGuide("academic"),
   industryGuide: trackGuide("industry"),
   categoryTags: CATEGORY_TAGS.join("、"),
@@ -271,6 +271,8 @@ export function waitsForPage(a: AnalyzeInputArticle): boolean {
 }
 
 type StepOpts = {
+  /** The source's content role (publication/rules.ts); literature when not given. */
+  contentRole?: ContentRole;
   attemptTag?: string;
   structureAttemptTag?: string;
   /** 角色步骤单独用这个标签，用来复用某次重跑的角色回执。 */
@@ -573,9 +575,18 @@ export async function runAnalysis(a: AnalyzeInputArticle, opts: StepOpts & { sta
     const scores = await runSelectionScores(a, opts);
     return { prefilter, scores, writing: null, structure: null };
   }
+  const notice = opts.contentRole === "notice";
+  // A guideline or a research rule may come from any issuer, whichever side its source is filed under.
+  if (notice) a = { ...a, source: { ...a.source, track: "mixed" } };
   // The structure step needs nothing from the scores: it runs beside them. The writing waits for both:
   // the category sets the threshold's track, and a promotion is written the cheap way.
   const structure = runStructure(a, opts).then((value) => ({ value }), (error: unknown) => ({ error }));
+  if (notice) {
+    // Most notices are approvals, services and events the site does not publish: no paid scoring for them.
+    const s = await structure;
+    if ("error" in s) throw s.error;
+    if (!inResearchScope("notice", s.value.category)) return { prefilter, scores: null, writing: null, structure: s.value };
+  }
   try {
     const scored = await runSelectionScores(a, opts);
     const s = await structure;
@@ -674,7 +685,8 @@ export async function analyzeArticle(articleId: string, opts: StepOpts = {}): Pr
   if (!input) return null;
   // Its page first; extraction queues the analysis again (normally the queue already routed it there).
   if (waitsForPage(input)) return { analysisId: null, stale: false, needsBody: true, output: null, receiptIds: [], reused: true };
-  const run = await runAnalysis(input, opts);
+  const [source] = await sql<{ content_role: ContentRole }[]>`SELECT s.content_role FROM articles a JOIN sources s ON s.id = a.source_id WHERE a.id = ${articleId}`;
+  const run = await runAnalysis(input, { ...opts, contentRole: source?.content_role });
   const out = normalizeAnalysis(run);
   const receiptIds = [
     run.prefilter.receiptId, ...(run.scores?.receiptIds ?? []), ...(run.dims ? [run.dims.receiptId] : []),
@@ -693,6 +705,8 @@ export async function analyzeArticle(articleId: string, opts: StepOpts = {}): Pr
     fact: out.fact,
     ...(trackOfCategory(out.category) === "industry" ? { roles: out.roles, ...(out.roles.length ? { impact: out.impact } : {}) } : {}),
     ...(out.promotion ? { promotion: true } : {}),
+    // A notice left out after the structure step, and why it has no score.
+    ...(run.structure && !w ? { outOfScope: true } : {}),
   };
   const committed = await sql.begin(async (tx) => {
     const [current] = await tx<{ revision: number }[]>`SELECT revision FROM articles WHERE id = ${articleId} FOR UPDATE`;

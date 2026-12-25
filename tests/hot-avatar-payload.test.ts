@@ -36,8 +36,8 @@ after(async () => {
 
 test('faces are 精选组 sources by tier (T1, T1.5, T2), at most 6; 氛围组 only counts in +N', async () => {
   for (const [i, person] of inputs.entries()) {
-    await sql`INSERT INTO sources (id,name,kind,tier,participation_mode,icon_url,next_fetch_at)
-      VALUES (${sourceId(i)},${name(i)},'rss',${person.tier},${person.kind === 'editorial' ? 'editorial' : 'hot_signal'},${imageUrl(i)},'2100-01-01')`;
+    await sql`INSERT INTO sources (id,name,kind,content_role,tier,participation_mode,icon_url,next_fetch_at)
+      VALUES (${sourceId(i)},${name(i)},'rss','literature',${person.tier},${person.kind === 'editorial' ? 'editorial' : 'hot_signal'},${imageUrl(i)},'2100-01-01')`;
     await sql`INSERT INTO articles (id,source_id,identity_key,url,title,discovered_at,timeline_at)
       VALUES(${sourceId(i)},${sourceId(i)},${sourceId(i)},${'https://example.org/'+sourceId(i)},${name(i)},now(),now())`;
   }
@@ -70,8 +70,8 @@ test('faces are 精选组 sources by tier (T1, T1.5, T2), at most 6; 氛围组 o
 
 test('participant avatars ignore withdrawn reports from the same source', async () => {
   const source = `${t}-withdrawn-avatar`;
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at)
-    VALUES (${source}, ${source}, 'rss', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at)
+    VALUES (${source}, ${source}, 'rss', 'literature', 'T1', 'editorial', '2100-01-01')`;
   const [story] = await sql<{ id: number }[]>`INSERT INTO stories (public_id, title) VALUES (${randomUUID()}, ${t}) RETURNING id`;
   storyIds.push(story!.id);
   for (const withdrawn of [false, true]) {

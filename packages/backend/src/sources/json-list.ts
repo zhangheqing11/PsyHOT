@@ -1,4 +1,5 @@
 // JSON sources: plain JSON APIs, JSON embedded in HTML (script tags, window variables).
+import { SITE } from "@aihot/industry/site";
 import { credential } from "../config.ts";
 import { DEFAULT_UA, guardedFetch } from "../lib/http-fetch.ts";
 import { collapseWhitespace, stripTags } from "../lib/text.ts";
@@ -193,7 +194,9 @@ export async function fetchJsonListWithDiagnostics(source: SourceRow): Promise<J
     });
     everyInfraData = call.response;
   }
-  const url = String(c.url ?? "");
+  let url = String(c.url ?? "");
+  // Crossref serves requests that carry a contact address from a less throttled pool.
+  if (/^https:\/\/api\.crossref\.org\//.test(url) && SITE.contactEmail) url += `${url.includes("?") ? "&" : "?"}mailto=${encodeURIComponent(SITE.contactEmail)}`;
   const headers: Record<string, string> = { accept: "application/json, text/html;q=0.9", ...(c.headers ?? {}) };
   if (typeof c.userAgent === "string" && c.userAgent.trim()) headers["user-agent"] = c.userAgent.trim();
   else if (!Object.keys(headers).some((key) => key.toLowerCase() === "user-agent")) headers["user-agent"] = DEFAULT_UA;

@@ -214,6 +214,8 @@
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
+    /* A long address in an abstract wraps instead of widening the page on a phone. */
+    overflow-wrap: break-word;
   }
   ::selection {
     background: var(--selection);

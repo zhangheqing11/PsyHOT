@@ -22,6 +22,7 @@ export const IconGrid = (p: P) => (<Svg {...p}><rect x="3.5" y="3.5" width="7" h
 export const IconHash = (p: P) => (<Svg {...p}><path d="M10 3.5l-4 17M18 3.5l-4 17M4.5 8h16M3.5 16h16" /></Svg>);
 export const IconBookmark = (p: P & { filled?: boolean }) => { const { filled, ...rest } = p; return (<Svg {...rest}><path d="M6 3.5h12v17l-6-4-6 4z" fill={filled ? "currentColor" : "none"} /></Svg>); };
 export const IconChart = (p: P) => (<Svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Svg>);
+export const IconCalendar = (p: P) => (<Svg {...p}><rect x="4" y="5" width="16" height="15.5" rx="2" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></Svg>);
 export const IconClock = (p: P) => (<Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>);
 export const IconPlug = (p: P) => (<Svg {...p}><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 01-10 0zM12 16v5" /></Svg>);
 export const IconInfo = (p: P) => (<Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></Svg>);

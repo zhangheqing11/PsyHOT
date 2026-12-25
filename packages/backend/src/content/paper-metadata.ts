@@ -72,17 +72,17 @@ const usable = (abstract: string | null | undefined): string | null => {
 
 const env = (name: string, base: string) => process.env[name] ?? base;
 
-async function getJson(url: string, service: string): Promise<unknown> {
-  const response = await guardedFetch(url, { timeoutMs: 20_000, maxBytes: 1_000_000, headers: { accept: "application/json" } });
+async function getJson(url: string, service: string, limits = { timeoutMs: 20_000, maxBytes: 1_000_000 }): Promise<unknown> {
+  const response = await guardedFetch(url, { ...limits, headers: { accept: "application/json" } });
   if (response.status === 404) return null;
   if (response.status !== 200) throw new Error(`${service} HTTP ${response.status}`);
   return JSON.parse(response.text());
 }
 
-function crossref(path: string): Promise<unknown> {
+export function crossref(path: string, limits?: { timeoutMs: number; maxBytes: number }): Promise<unknown> {
   const url = new URL(`${env("CROSSREF_API_URL", "https://api.crossref.org")}${path}`);
   if (SITE.contactEmail) url.searchParams.set("mailto", SITE.contactEmail);
-  return getJson(url.toString(), "Crossref");
+  return getJson(url.toString(), "Crossref", limits);
 }
 
 function crossrefPaper(raw: unknown): PaperMetadata | null {

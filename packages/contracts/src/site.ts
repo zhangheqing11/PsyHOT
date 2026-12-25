@@ -1,5 +1,6 @@
 // First-party site API (/api/site/*). Not a public API: it may evolve with the website,
 // but it is served from the same public read layer as v1, RSS and MCP.
+import type { CitationRecord } from "./citation.ts";
 import type { CategoryKey, ChannelKey, ImpactKey, RegionKey, RoleKey, TrackKey } from "./taxonomy.ts";
 
 export type SourceKind = "rss" | "web_list" | "json_list" | "x_search" | "mp_account" | "external";
@@ -200,6 +201,8 @@ export interface ItemDetail extends ItemSummary {
   indexable: boolean;
   markdownAvailable: boolean;
   group: GroupInfo | null;
+  /** The paper's bibliographic record, for citation export; null while none is confirmed. */
+  citation: CitationRecord | null;
 }
 
 export interface GroupReport {

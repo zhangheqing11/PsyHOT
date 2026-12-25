@@ -13,6 +13,7 @@ import { looksZh, thinText } from "../editorial/writing.ts";
 import { journalAbstractIssue } from "../content/journal-abstract.ts";
 import { sha256 } from "../lib/ids.ts";
 import { loadPaperDiscussions, loadPaperLinks } from "./paper-links.ts";
+import { loadCitations } from "./citations.ts";
 import { loadPsyBrainRefs } from "./psybrain.ts";
 
 interface DetailRow extends ItemRow {
@@ -99,6 +100,7 @@ export async function loadItemDetail(id: string, now = new Date()): Promise<Deta
   id = row.id; // Old bookmarks resolve to the surviving material, with its own visibility rules.
   const summary = toItemSummary(row);
   if (row.channel === "x") summary.x = xView(row, false, true);
+  const citation = (await loadCitations([id]))[id] ?? null;
   if (row.visibility === "summary-only") {
     const detail: ItemDetail = {
       ...summary,
@@ -115,6 +117,7 @@ export async function loadItemDetail(id: string, now = new Date()): Promise<Deta
       indexable: false,
       markdownAvailable: false,
       group: null,
+      citation,
     };
     return { kind: "found", detail, row };
   }
@@ -188,6 +191,7 @@ export async function loadItemDetail(id: string, now = new Date()): Promise<Deta
     indexable: row.indexable,
     markdownAvailable: markdownAvailable(row),
     group,
+    citation,
   };
   return { kind: "found", detail, row };
 }

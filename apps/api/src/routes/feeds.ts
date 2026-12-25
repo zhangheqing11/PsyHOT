@@ -1,7 +1,9 @@
-// RSS routes. Unknown query parameters are accepted and never change content.
+// RSS routes and the calendar subscription. Unknown query parameters are accepted and never change content.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { RSS_CACHE_CONTROL } from "@aihot/contracts/http-policy";
 import { dailyFeed, isFeedCategory, itemFeed, type ItemFeedKind } from "@aihot/backend/publication/feeds";
+import { calendarIcs, loadCalendar } from "@aihot/backend/publication/calendar";
+import { isCalendarFilter } from "@aihot/contracts/calendar";
 import { industryRolesOn, isRegionKey, isRoleKey, isTrackKey } from "@aihot/contracts/taxonomy";
 import { FEATURES } from "@aihot/industry/features";
 import { applyPublicHeaders, sendTextWithEtag } from "../http/respond.ts";
@@ -28,6 +30,18 @@ export function registerFeeds(app: FastifyInstance) {
       return feedError(reply);
     }
   };
+  app.get("/calendar.ics", async (req, reply) => {
+    const show = (req.query as { show?: unknown }).show;
+    try {
+      applyPublicHeaders(reply, { cors: false });
+      return await sendTextWithEtag(req, reply, calendarIcs(await loadCalendar(), isCalendarFilter(show) ? show : "all"), {
+        etagPrefix: "calendar", cacheControl: "public, max-age=3600, s-maxage=3600", contentType: "text/calendar; charset=utf-8",
+      });
+    } catch (error) {
+      req.log.error({ err: error }, "calendar error");
+      return feedError(reply);
+    }
+  });
   app.get("/feed.xml", item("selected"));
   app.get("/feed/full.xml", item("selected-full"));
   app.get("/feed/all.xml", item("all"));

@@ -70,6 +70,8 @@ PsyHOT 基于 [AIHOT](https://github.com/KKKKhazix/AIHOT) 开源框架改造。�
 
 62 个论文信源（期刊、PsyArXiv 和 medRxiv 是 T1，arXiv 是 T2，入选门槛更高）和 15 个官方发布信源会独立成条；83 个公众号、媒体和学者账号只用来找到它们讲的论文、附作解读或算作讨论热度。站内默认只显示摘要和原文链接。“认知与脑科学”主题另外同步 [PsyBrain](https://psybrain.com.cn) 的精选和评分（[做法](docs/psybrain-sync.md)）。
 
+学术日历列出心理学会议、暑期学校和学生竞赛，日期对照官网，并每天自动读取学会的新通知，可订阅到手机日历（[数据来源和规则](docs/calendar.md)）。论文详情页和收藏页可以导出 APA、BibTeX、RIS 引用，书目信息只取自 Crossref、期刊官网和 arXiv，查不到就不显示。
+
 | 方向 | 信源 |
 |---|---|
 | 综合与综述 | Nature Human Behaviour、Communications Psychology、Nature Reviews Psychology、Psychological Science、Perspectives on Psychological Science、Current Directions in Psychological Science、Psychological Science in the Public Interest |

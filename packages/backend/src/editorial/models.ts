@@ -34,6 +34,8 @@ export const CAPABILITIES = {
   digest: { label: "事件综述", env: "DIGEST_MODEL", default: "default", purposes: ["story_digest"] },
   report: { label: "日报、周报、月报", env: "REPORT_MODEL", default: "default", purposes: ["report_lead", "report_daily", "report_weekly", "report_monthly"] },
   translate: { label: "精选全文与论文摘要翻译（含引用帖）", env: "TRANSLATE_MODEL", default: "default", purposes: ["translate_body", "translate_quoted", "translate_abstract"] },
+  conference: { label: "学术日历（从会议通知里抽取会期和截止日期）", env: "CONFERENCE_MODEL", default: "default", purposes: ["conference_notice"] },
+  conferenceReview: { label: "学术日历把关（会议通知该不该收，思考模型归类，规则定取舍）", env: "CONFERENCE_REVIEW_MODEL", default: "default-think", purposes: ["conference_review"] },
   monitor: { label: "Codex 重置公告识别", env: "MONITOR_MODEL", default: "default", purposes: ["monitor.recognize", "monitor.context"] },
 } satisfies Record<string, Capability>;
 

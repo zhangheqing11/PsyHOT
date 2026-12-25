@@ -6,10 +6,13 @@ import { ensureQueue, recordRun } from "@aihot/backend/jobs/queue";
 import { sweepUnprocessed } from "@aihot/backend/jobs/content";
 import { enrichThinAbstracts } from "@aihot/backend/content/abstracts";
 import { backfillReferencedPapers, fetchCoverageMetrics } from "@aihot/backend/content/paper-backfill";
+import { lookupCitations } from "@aihot/backend/content/citations";
 import { translatePending } from "@aihot/backend/editorial/translate";
 import { translateAbstracts } from "@aihot/backend/editorial/abstract-translate";
 import { adaptIntervals, scheduleDueSources } from "@aihot/backend/sources/collect";
 import { syncPsyBrain } from "@aihot/backend/sources/psybrain";
+import { syncPsyBrainConferences } from "@aihot/backend/sources/conferences";
+import { syncConferenceNotices } from "@aihot/backend/sources/conference-notices";
 import { scheduleMpReconcile } from "@aihot/backend/sources/mp";
 import { refreshSourceIcons } from "@aihot/backend/sources/icons";
 import { computeHotRanking, snapshotHeat } from "@aihot/backend/events/hot";
@@ -110,10 +113,18 @@ export const SCHEDULES: Scheduled[] = [
         { name: "content.abstracts", cron: "*/20 * * * *", run: () => enrichThinAbstracts() },
         // Papers that coverage is about, by DOI from open scholarly metadata (free).
         { name: "content.paper-backfill", cron: "3,13,23,33,43,53 * * * *", run: () => backfillReferencedPapers() },
+        // Bibliographic records for citation export, from Crossref and the journals' own pages (free).
+        { name: "content.citations", cron: "6,16,26,36,46,56 * * * *", run: () => lookupCitations() },
         // Reads of WeChat reports on the same paper (EveryInfra, paid per report, once each).
         { name: "content.paper-metrics", cron: "38 */3 * * *", run: () => fetchCoverageMetrics() },
         // PsyBrain's selected papers for the neuroscience topic (its public API, free).
         { name: "sources.psybrain", cron: "17 * * * *", run: () => syncPsyBrain() },
+        // PsyBrain's conferences and summer schools for the academic calendar (its public API, free).
+        { name: "calendar.psybrain", cron: "25 5,17 * * *", run: () => syncPsyBrainConferences() },
+        // Meetings from the societies' own lists every day; Elsevier's list and one WeChat search on Mondays
+        // (EveryInfra, paid per call: the search, and each notice that stands only on WeChat).
+        { name: "calendar.notices", cron: "35 6 * * 0,2-6", run: () => syncConferenceNotices() },
+        { name: "calendar.notices-weekly", cron: "35 6 * * 1", missed: "once" as const, run: () => syncConferenceNotices({ weekly: true }) },
         // Web coverage of hot stories (DeepSeek Search, paid per call; off with WEB_STORY_LOOKUP_ENABLED=false).
         { name: "hot.web-lookup", cron: "25 */6 * * *", run: () => lookupStoryCoverage() },
         // X discussion of hot stories (EveryInfra, paid per call, at most 3 searches per run; off with X_STORY_LOOKUP_ENABLED=false).

@@ -21,6 +21,7 @@ import { StoryFollowups } from "../features/item/StoryFollowups";
 import { MediaGallery } from "../features/item/MediaGallery";
 import { QuotedPost } from "../features/item/QuotedPost";
 import { AbstractSection } from "../features/item/AbstractSection";
+import { CitationSection } from "../features/item/CitationSection";
 import { IconArrowLeft, IconCopy, IconDownload, IconExternal, IconImage, IconMenu, IconShare } from "../components/icons";
 
 const PosterSheet = lazy(() => import("../features/item/PosterSheet"));
@@ -324,6 +325,8 @@ export default function ItemPage() {
           )}
 
           {item.abstract && <AbstractSection key={item.id} abstract={item.abstract} initialLanguage={lang === "original" ? "original" : "zh"} />}
+
+          {item.citation && <CitationSection id={item.id} citation={item.citation} notify={setToast} />}
 
           {item.reason && !summaryOnly && (
             <section className="mt-6 border-t border-line pt-4 lg:hidden">

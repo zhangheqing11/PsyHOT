@@ -1,11 +1,14 @@
 import { SITE } from "@aihot/industry/site";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { apaHtml, apaText, sortedForList, toBibtex, toRis, type CitationRecord } from "@aihot/contracts/citation";
+import { Menu, MenuItem } from "../components/ui/Menu";
+import { BIBTEX_TYPE, copyText, downloadText, RIS_TYPE } from "../lib/export";
 import { Presence } from "../components/ui/Presence";
 import { pageMeta } from "../lib/seo";
 import { exportBundle, importBundle, removeStar, useStarred, type ImportReport } from "../lib/local-state";
 import { fullDateTime, shortSourceName } from "../lib/format";
-import { IconBookmark, IconDownload, IconClose } from "../components/icons";
+import { IconBookmark, IconCopy, IconDownload, IconClose } from "../components/icons";
 
 /** Shared caches may keep this page for five minutes. */
 export function headers() {
@@ -44,13 +47,39 @@ export default function StarredPage() {
     return () => controller.abort();
   }, [mounted, starredIds]);
 
-  const doExport = () => {
-    const blob = new Blob([JSON.stringify(exportBundle(), null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${SITE.mcpPrefix}-local-data-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  const today = () => new Date().toISOString().slice(0, 10);
+  const doExport = () => downloadText(`${SITE.mcpPrefix}-local-data-${today()}.json`, JSON.stringify(exportBundle(), null, 2), "application/json");
+
+  const starredCitations = async (): Promise<CitationRecord[]> => {
+    const found: Record<string, CitationRecord> = {};
+    const ids = starred.map((s) => s.id);
+    // A few requests, so that the address of a long list stays within what servers accept.
+    for (let i = 0; i < ids.length; i += 100) {
+      const response = await fetch(`/api/site/items/citations?ids=${encodeURIComponent(ids.slice(i, i + 100).join(","))}`);
+      if (!response.ok) throw new Error();
+      Object.assign(found, await response.json());
+    }
+    return ids.flatMap((id) => found[id] ?? []);
+  };
+
+  const cite = async (format: "ris" | "bibtex" | "apa") => {
+    try {
+      const pending = starredCitations();
+      const copying = format === "apa" && copyText(pending.then((records) => {
+        if (records.length === 0) throw new Error();
+        const list = sortedForList(records);
+        return { text: list.map(apaText).join("\n\n"), html: list.map((r) => `<p>${apaHtml(r)}</p>`).join("") };
+      }));
+      const records = await pending;
+      const left = starred.length - records.length;
+      if (records.length === 0) return setNotice({ kind: "error", text: "收藏里还没有能导出引用的论文。" });
+      if (format === "ris") downloadText(`${SITE.mcpPrefix}-citations-${today()}.ris`, toRis(records), RIS_TYPE);
+      else if (format === "bibtex") downloadText(`${SITE.mcpPrefix}-citations-${today()}.bib`, toBibtex(records), BIBTEX_TYPE);
+      else if (!await copying) throw new Error();
+      setNotice({ kind: "ok", text: `已${format === "apa" ? "复制" : "导出"} ${records.length} 篇论文的引用${left > 0 ? `；另有 ${left} 条不是论文或暂无完整书目信息，没有包含` : ""}。` });
+    } catch {
+      setNotice({ kind: "error", text: "没能导出引用，请稍后再试。" });
+    }
   };
 
   const doImport = async (file: File | undefined) => {
@@ -73,12 +102,23 @@ export default function StarredPage() {
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:pt-1.5">
           <button type="button" onClick={() => fileRef.current?.click()} className={action}>
-            导入文件
+            导入备份
           </button>
           {mounted && starred.length > 0 && (
-            <button type="button" onClick={doExport} className={`${action} inline-flex items-center gap-1`}>
-              <IconDownload size={13} /> 导出
-            </button>
+            <>
+              <button type="button" onClick={doExport} className={action}>
+                导出备份
+              </button>
+              <Menu label="导出引用" triggerClassName="h-7 gap-1 px-1.5 text-[12.5px]" trigger={<><IconDownload size={13} /> 导出引用</>}>
+                {(close) => (
+                  <>
+                    <MenuItem icon={<IconDownload size={15} />} onSelect={() => { close(); void cite("ris"); }}>下载 RIS（Zotero 等）</MenuItem>
+                    <MenuItem icon={<IconDownload size={15} />} onSelect={() => { close(); void cite("bibtex"); }}>下载 BibTeX</MenuItem>
+                    <MenuItem icon={<IconCopy size={15} />} onSelect={() => { close(); void cite("apa"); }}>复制 APA 列表</MenuItem>
+                  </>
+                )}
+              </Menu>
+            </>
           )}
           <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" onChange={(e) => doImport(e.target.files?.[0])} />
         </div>

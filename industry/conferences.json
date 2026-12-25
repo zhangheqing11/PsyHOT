@@ -1,0 +1,943 @@
+{
+ "events": [
+  {
+   "id": "bnu-zhuhai-digital-psych-2027",
+   "type": "conference",
+   "shortName": "",
+   "name": "“数智时代心理学的创新发展与应用转化”学术研讨会",
+   "fullName": "“数智时代心理学的创新发展与应用转化”学术研讨会暨北京师范大学湾区应用心理学院成立大会",
+   "organizer": "北京师范大学心理学部、北京师范大学湾区应用心理学院",
+   "start": "2027-01-08",
+   "end": "2027-01-10",
+   "country": "中国",
+   "city": "珠海",
+   "url": "https://psych.bnu.edu.cn/xwzx/tzgg/f63be2cffd254c3bb7968891ddc842da.htm",
+   "sourceUrl": "https://psych.bnu.edu.cn/xwzx/tzgg/f63be2cffd254c3bb7968891ddc842da.htm",
+   "checkedOn": "2026-12-25",
+   "note": "官方写“拟定于”。不收会议费，1 月 8 日报到。",
+   "deadlines": [
+    {
+     "group": "attendance",
+     "label": "报名",
+     "date": "2027-01-03",
+     "sourceUrl": "https://psych.bnu.edu.cn/xwzx/tzgg/f63be2cffd254c3bb7968891ddc842da.htm"
+    }
+   ]
+  },
+  {
+   "id": "aca-2027",
+   "type": "conference",
+   "shortName": "ACA",
+   "name": "美国咨询协会年会",
+   "fullName": "2027 ACA Conference & Expo",
+   "organizer": "American Counseling Association",
+   "start": "2027-03-11",
+   "end": "2027-03-13",
+   "country": "美国",
+   "city": "波特兰",
+   "url": "https://conference.counseling.org/event/ACA2027/home",
+   "sourceUrl": "https://conference.counseling.org/event/ACA2027/home",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-01-18",
+     "sourceUrl": "https://conference.counseling.org/event/ACA2027/registration"
+    },
+    {
+     "group": "attendance",
+     "label": "报告人注册",
+     "date": "2027-02-10",
+     "sourceUrl": "https://www.counseling.org/events-education/conferences/proposals"
+    }
+   ]
+  },
+  {
+   "id": "cns-asd-2027",
+   "type": "conference",
+   "shortName": "",
+   "name": "中国神经科学学会儿童认知与脑功能障碍分会学术年会",
+   "fullName": "中国神经科学学会儿童认知与脑功能障碍分会2027年学术年会",
+   "organizer": "中国神经科学学会儿童认知与脑功能障碍分会",
+   "start": "2027-03-27",
+   "end": "2027-03-28",
+   "country": "中国",
+   "city": "广州",
+   "url": "https://meetings.cns.org.cn/ASD2027/",
+   "sourceUrl": "https://meetings.cns.org.cn/ASD2027/about.html",
+   "checkedOn": "2026-12-25",
+   "note": "主题是孤独症的基础研究与临床干预，摘要须用英文。",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "摘要投稿",
+     "date": "2027-03-17",
+     "sourceUrl": "https://meetings.cns.org.cn/ASD2027/abstract.html"
+    },
+    {
+     "group": "attendance",
+     "label": "优惠注册",
+     "date": "2027-03-17",
+     "sourceUrl": "https://meetings.cns.org.cn/ASD2027/registration.html"
+    }
+   ]
+  },
+  {
+   "id": "epa-2027",
+   "type": "conference",
+   "shortName": "EPA",
+   "name": "欧洲精神医学大会",
+   "fullName": "35th European Congress of Psychiatry",
+   "organizer": "European Psychiatric Association",
+   "start": "2027-04-03",
+   "end": "2027-04-06",
+   "country": "意大利",
+   "city": "佛罗伦萨",
+   "url": "https://epa-congress.org/",
+   "sourceUrl": "https://epa-congress.org/",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "摘要投稿（已延期）",
+     "date": "2026-10-07",
+     "sourceUrl": "https://epa-congress.org/abstract-submission/"
+    },
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-01-27",
+     "sourceUrl": "https://epa-congress.org/registration/"
+    },
+    {
+     "group": "attendance",
+     "label": "报告人注册",
+     "date": "2027-02-01",
+     "sourceUrl": "https://epa-congress.org/abstract-submission/"
+    }
+   ]
+  },
+  {
+   "id": "srcd-2027",
+   "type": "conference",
+   "shortName": "SRCD",
+   "name": "儿童发展研究学会双年会",
+   "fullName": "SRCD 2027 Biennial Meeting",
+   "organizer": "Society for Research in Child Development",
+   "start": "2027-04-08",
+   "end": "2027-04-10",
+   "country": "美国",
+   "city": "亚特兰大",
+   "url": "https://www.srcd.org/event/srcd-2027-biennial-meeting",
+   "sourceUrl": "https://www.srcd.org/event/srcd-2027-biennial-meeting",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "投稿",
+     "date": "2026-09-10",
+     "time": "美国东部时间 23:59",
+     "sourceUrl": "https://www.srcd.org/sites/default/files/2026-08/SRCD27%20Call%20for%20Submissions_Final_v2.pdf"
+    }
+   ]
+  },
+  {
+   "id": "sirs-2027",
+   "type": "conference",
+   "shortName": "SIRS",
+   "name": "国际精神分裂症研究学会年会",
+   "fullName": "2027 SIRS Annual Congress",
+   "organizer": "Schizophrenia International Research Society",
+   "start": "2027-04-10",
+   "end": "2027-04-14",
+   "country": "加拿大",
+   "city": "蒙特利尔",
+   "url": "https://schizophreniaresearchsociety.org/meetings/general-information/",
+   "sourceUrl": "https://schizophreniaresearchsociety.org/meetings/general-information/",
+   "checkedOn": "2026-12-25",
+   "note": "常规投稿已结束。",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "最新研究海报投稿",
+     "date": "2027-01-19",
+     "opens": "2027-01-05",
+     "time": "美国中部时间 24:00",
+     "sourceUrl": "https://schizophreniaresearchsociety.org/meetings/general-information/"
+    },
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-01-31",
+     "sourceUrl": "https://schizophreniaresearchsociety.org/meetings/general-information/"
+    }
+   ]
+  },
+  {
+   "id": "sbm-2027",
+   "type": "conference",
+   "shortName": "SBM",
+   "name": "行为医学学会年会",
+   "fullName": "SBM 48th Annual Meeting & Scientific Sessions",
+   "organizer": "Society of Behavioral Medicine",
+   "start": "2027-04-14",
+   "end": "2027-04-17",
+   "country": "美国",
+   "city": "亚特兰大",
+   "url": "https://www.sbm.org/events/annual-meeting/registration-accommodations/meeting-registration",
+   "sourceUrl": "https://www.sbm.org/events/annual-meeting/registration-accommodations/meeting-registration",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-02-17",
+     "sourceUrl": "https://www.sbm.org/events/annual-meeting/registration-accommodations/meeting-registration"
+    }
+   ]
+  },
+  {
+   "id": "apa-psychiatry-2027",
+   "type": "conference",
+   "shortName": "APA（精神医学）",
+   "name": "美国精神医学学会年会",
+   "fullName": "APA 2027 Annual Meeting",
+   "organizer": "American Psychiatric Association",
+   "start": "2027-05-01",
+   "end": "2027-05-05",
+   "country": "美国",
+   "city": "纽约",
+   "url": "https://www.psychiatry.org/psychiatrists/meetings/annual-meeting",
+   "sourceUrl": "https://www.psychiatry.org/psychiatrists/meetings/annual-meeting",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-01-27",
+     "opens": "2026-12-17",
+     "time": "美国东部时间",
+     "sourceUrl": "https://www.psychiatry.org/psychiatrists/meetings/annual-meeting/registration/member-registration-rates/"
+    },
+    {
+     "group": "attendance",
+     "label": "在线注册",
+     "date": "2027-04-30",
+     "opens": "2027-04-01",
+     "time": "美国东部时间",
+     "sourceUrl": "https://www.psychiatry.org/psychiatrists/meetings/annual-meeting/registration/member-registration-rates/"
+    }
+   ]
+  },
+  {
+   "id": "sobp-2027",
+   "type": "conference",
+   "shortName": "SOBP",
+   "name": "生物精神医学学会年会",
+   "fullName": "SOBP 2027 Annual Meeting",
+   "organizer": "Society of Biological Psychiatry",
+   "start": "2027-05-06",
+   "end": "2027-05-08",
+   "country": "美国",
+   "city": "芝加哥",
+   "url": "https://sobp.org/sobp-annual-meeting/",
+   "sourceUrl": "https://sobp.org/sobp-annual-meeting/",
+   "checkedOn": "2026-12-25",
+   "deadlines": []
+  },
+  {
+   "id": "iasp-2027",
+   "type": "conference",
+   "shortName": "IASP",
+   "name": "国际自杀预防协会世界大会",
+   "fullName": "IASP 34th World Congress",
+   "organizer": "International Association for Suicide Prevention",
+   "start": "2027-06-07",
+   "end": "2027-06-11",
+   "country": "斯里兰卡",
+   "city": "科伦坡",
+   "url": "https://www.iasp.info/colombo2027/",
+   "sourceUrl": "https://www.iasp.info/colombo2027/",
+   "checkedOn": "2026-12-25",
+   "note": "早鸟注册已开放，官网没有写截止日期。",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "专题与工作坊投稿",
+     "date": "2026-10-01",
+     "opens": "2026-05-27",
+     "sourceUrl": "https://www.iasp.info/colombo2027/abstractsubmission/"
+    },
+    {
+     "group": "submission",
+     "label": "口头与海报投稿",
+     "date": "2026-10-15",
+     "opens": "2026-05-27",
+     "sourceUrl": "https://www.iasp.info/colombo2027/abstractsubmission/"
+    }
+   ]
+  },
+  {
+   "id": "lse-ir110-2027",
+   "type": "summer_school",
+   "shortName": "伦敦政经学院",
+   "name": "暑校：心理科学基础（IR110）",
+   "fullName": "IR110 Foundations of Psychological Science (LSE Summer School)",
+   "organizer": "London School of Economics and Political Science",
+   "start": "2027-06-14",
+   "end": "2027-07-02",
+   "country": "英国",
+   "city": "伦敦",
+   "url": "https://www.lse.ac.uk/study-at-lse/summer-schools/summer-school/courses/international-relations/ir110",
+   "sourceUrl": "https://www.lse.ac.uk/study-at-lse/summer-schools/summer-school/courses/international-relations/ir110",
+   "checkedOn": "2026-12-25",
+   "note": "额满为止。",
+   "deadlines": []
+  },
+  {
+   "id": "assc-30",
+   "type": "conference",
+   "shortName": "ASSC 30",
+   "name": "意识科学研究协会第 30 届年会",
+   "fullName": "30th Annual Meeting of the Association for the Scientific Study of Consciousness",
+   "organizer": "Association for the Scientific Study of Consciousness",
+   "start": "2027-06-16",
+   "end": "2027-06-19",
+   "country": "中国",
+   "city": "北京",
+   "url": "https://theassc.org/assc-30/",
+   "sourceUrl": "https://theassc.org/assc-30/",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "专题与教程投稿（已延期）",
+     "date": "2027-01-04",
+     "sourceUrl": "https://theassc.org/assc-30/submissions/"
+    },
+    {
+     "group": "submission",
+     "label": "口头与海报投稿",
+     "date": "2027-02-01",
+     "sourceUrl": "https://theassc.org/assc-30/submissions/"
+    }
+   ]
+  },
+  {
+   "id": "uva-mental-health-youth-2027",
+   "type": "summer_school",
+   "shortName": "阿姆斯特丹大学",
+   "name": "暑期课程：心理健康、青年与社会",
+   "fullName": "Mental Health, Youth and Society (UvA Summer School)",
+   "organizer": "University of Amsterdam",
+   "start": "2027-06-23",
+   "end": "2027-07-13",
+   "country": "荷兰",
+   "city": "阿姆斯特丹",
+   "url": "https://www.uva.nl/en/summerschool/summer-programmes/mental-health-youth-and-society",
+   "sourceUrl": "https://www.uva.nl/en/summerschool/summer-programmes/mental-health-youth-and-society",
+   "checkedOn": "2026-12-25",
+   "note": "面向高年级本科生、硕士生和从业者。",
+   "deadlines": [
+    {
+     "group": "application",
+     "label": "申请（早期）",
+     "date": "2027-02-07",
+     "sourceUrl": "https://www.uva.nl/en/summerschool/summer-programmes/mental-health-youth-and-society/how-to-apply"
+    },
+    {
+     "group": "application",
+     "label": "申请",
+     "date": "2027-03-21",
+     "sourceUrl": "https://www.uva.nl/en/summerschool/summer-programmes/mental-health-youth-and-society/how-to-apply"
+    }
+   ]
+  },
+  {
+   "id": "acbs-2027",
+   "type": "conference",
+   "shortName": "ACBS",
+   "name": "语境行为科学协会世界大会",
+   "fullName": "ACBS World Conference 2027",
+   "organizer": "Association for Contextual Behavioral Science",
+   "start": "2027-06-24",
+   "end": "2027-06-27",
+   "country": "中国",
+   "city": "香港",
+   "url": "https://contextualscience.org/wc2027",
+   "sourceUrl": "https://contextualscience.org/wc2027",
+   "checkedOn": "2026-12-25",
+   "note": "会前工作坊：线上 5 月 21–22 日，现场 6 月 22–23 日。",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "口头报告投稿",
+     "date": "2027-02-15",
+     "sourceUrl": "https://contextualscience.org/wc2027_call_for_submissions"
+    },
+    {
+     "group": "submission",
+     "label": "海报投稿",
+     "date": "2027-03-20",
+     "sourceUrl": "https://contextualscience.org/wc2027_call_for_submissions"
+    }
+   ]
+  },
+  {
+   "id": "spr-2027",
+   "type": "conference",
+   "shortName": "SPR",
+   "name": "心理治疗研究学会国际年会",
+   "fullName": "58th SPR International Annual Meeting",
+   "organizer": "Society for Psychotherapy Research",
+   "start": "2027-06-30",
+   "end": "2027-07-03",
+   "country": "瑞典",
+   "city": "斯德哥尔摩",
+   "online": true,
+   "url": "https://www.psychotherapyresearch.org/page/spr2027",
+   "sourceUrl": "https://cdn.ymaws.com/www.psychotherapyresearch.org/resource/resmgr/spr2027/spr2027_call_for_submissions.pdf",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "摘要投稿",
+     "date": "2027-01-15",
+     "opens": "2026-10-19",
+     "sourceUrl": "https://cdn.ymaws.com/www.psychotherapyresearch.org/resource/resmgr/spr2027/spr2027_call_for_submissions.pdf"
+    }
+   ]
+  },
+  {
+   "id": "kcl-pre-university-psychology-2027",
+   "type": "summer_school",
+   "shortName": "伦敦国王学院",
+   "name": "中学生暑校：心理学（第一期）",
+   "fullName": "Pre-University Psychology (Session 1)",
+   "organizer": "King's College London",
+   "start": "2027-07-05",
+   "end": "2027-07-09",
+   "country": "英国",
+   "city": "伦敦",
+   "url": "https://www.kcl.ac.uk/summer/courses/pre-university-psychology-session-1",
+   "sourceUrl": "https://www.kcl.ac.uk/summer/courses/pre-university-psychology-session-1",
+   "checkedOn": "2026-12-25",
+   "note": "面向 16、17 岁的高中生。",
+   "deadlines": [
+    {
+     "group": "application",
+     "label": "申请",
+     "date": "2027-04-09",
+     "sourceUrl": "https://www.kcl.ac.uk/summer/courses/pre-university-psychology-session-1"
+    }
+   ]
+  },
+  {
+   "id": "kcl-psychology-mind-body-2027",
+   "type": "summer_school",
+   "shortName": "伦敦国王学院",
+   "name": "本科生暑校：心理学（身与心）",
+   "fullName": "Psychology: The Mind & Body (King's Undergraduate Summer School)",
+   "organizer": "King's College London",
+   "start": "2027-07-05",
+   "end": "2027-07-16",
+   "country": "英国",
+   "city": "伦敦",
+   "url": "https://www.kcl.ac.uk/summer/courses/undergraduate-psychology-the-mind-body",
+   "sourceUrl": "https://www.kcl.ac.uk/summer/courses/undergraduate-psychology-the-mind-body",
+   "checkedOn": "2026-12-25",
+   "note": "面向本科生和相关从业者，须年满 18 岁。",
+   "deadlines": [
+    {
+     "group": "application",
+     "label": "申请",
+     "date": "2027-05-14",
+     "sourceUrl": "https://www.kcl.ac.uk/summer/courses/undergraduate-psychology-the-mind-body"
+    }
+   ]
+  },
+  {
+   "id": "edge-hill-mental-health-2027",
+   "type": "summer_school",
+   "shortName": "边山大学",
+   "name": "国际暑校：理解与支持心理健康",
+   "fullName": "International Summer School 2027: Understanding and Supporting Mental Health",
+   "organizer": "Edge Hill University",
+   "start": "2027-07-19",
+   "end": "2027-07-30",
+   "country": "英国",
+   "city": "奥姆斯柯克",
+   "url": "https://www.edgehill.ac.uk/departments/support/international/international-summer-school/",
+   "sourceUrl": "https://www.edgehill.ac.uk/departments/support/international/international-summer-school/",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "attendance",
+     "label": "早申请优惠",
+     "date": "2027-02-26",
+     "sourceUrl": "https://www.edgehill.ac.uk/departments/support/international/international-summer-school/"
+    },
+    {
+     "group": "application",
+     "label": "申请",
+     "date": "2027-04-30",
+     "sourceUrl": "https://www.edgehill.ac.uk/departments/support/international/international-summer-school/"
+    }
+   ]
+  },
+  {
+   "id": "imps-2027",
+   "type": "conference",
+   "shortName": "IMPS",
+   "name": "国际心理测量学会年会",
+   "fullName": "IMPS 2027",
+   "organizer": "Psychometric Society",
+   "start": "2027-07-20",
+   "end": "2027-07-23",
+   "country": "加拿大",
+   "city": "温哥华",
+   "url": "https://www.psychometricsociety.org/imps-2027",
+   "sourceUrl": "https://www.psychometricsociety.org/imps-2027",
+   "checkedOn": "2026-12-25",
+   "note": "短课在 7 月 19 日。",
+   "deadlines": []
+  },
+  {
+   "id": "ehps-2027",
+   "type": "conference",
+   "shortName": "EHPS",
+   "name": "欧洲健康心理学会年会",
+   "fullName": "41st Annual Conference of the European Health Psychology Society",
+   "organizer": "European Health Psychology Society",
+   "start": "2027-08-24",
+   "end": "2027-08-27",
+   "country": "瑞士",
+   "city": "伯尔尼",
+   "url": "https://2027.ehps.net/",
+   "sourceUrl": "https://2027.ehps.net/",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "投稿",
+     "date": "2027-02-14",
+     "sourceUrl": "https://2027.ehps.net/call-for-abstracts/"
+    },
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-06-13",
+     "sourceUrl": "https://2027.ehps.net/call-for-abstracts/"
+    }
+   ]
+  },
+  {
+   "id": "escop-2027",
+   "type": "conference",
+   "shortName": "ESCoP",
+   "name": "欧洲认知心理学会大会",
+   "fullName": "25th Conference of the European Society for Cognitive Psychology",
+   "organizer": "European Society for Cognitive Psychology",
+   "start": "2027-08-30",
+   "end": "2027-09-04",
+   "country": "罗马尼亚",
+   "city": "克卢日-纳波卡",
+   "url": "https://escop2027.org/",
+   "sourceUrl": "https://escop2027.org/",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "专题研讨投稿",
+     "date": "2027-01-10",
+     "opens": "2026-10-15",
+     "sourceUrl": "https://escop2027.org/key-dates"
+    },
+    {
+     "group": "submission",
+     "label": "报告与海报投稿",
+     "date": "2027-03-15",
+     "opens": "2027-01-15",
+     "sourceUrl": "https://escop2027.org/key-dates"
+    },
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-06-30",
+     "opens": "2027-04-01",
+     "sourceUrl": "https://escop2027.org/key-dates"
+    },
+    {
+     "group": "attendance",
+     "label": "常规注册",
+     "date": "2027-09-01",
+     "opens": "2027-07-15",
+     "sourceUrl": "https://escop2027.org/key-dates"
+    }
+   ]
+  },
+  {
+   "id": "ecp-2027",
+   "type": "conference",
+   "shortName": "ECP",
+   "name": "欧洲心理学大会",
+   "fullName": "20th European Congress of Psychology",
+   "organizer": "EFPA; Serbian Psychological Society",
+   "start": "2027-09-07",
+   "end": "2027-09-10",
+   "country": "塞尔维亚",
+   "city": "贝尔格莱德",
+   "url": "https://ecp2027.eu/",
+   "sourceUrl": "https://ecp2027.eu/",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "摘要投稿（早期）",
+     "date": "2026-11-30",
+     "sourceUrl": "https://ecp2027.eu/"
+    },
+    {
+     "group": "submission",
+     "label": "摘要投稿",
+     "date": "2027-02-01",
+     "opens": "2026-09-01",
+     "sourceUrl": "https://ecp2027.eu/"
+    },
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-05-01",
+     "sourceUrl": "https://ecp2027.eu/"
+    }
+   ]
+  },
+  {
+   "id": "csp-2027",
+   "type": "conference",
+   "shortName": "",
+   "name": "中华医学会精神病学分会第二十五次精神医学学术大会",
+   "fullName": "中华医学会精神病学分会第二十五次精神医学学术大会",
+   "organizer": "中华医学会精神病学分会",
+   "start": "2027-09-08",
+   "end": "2027-09-11",
+   "country": "中国",
+   "city": "正定",
+   "url": "http://csp2026.meetingchina.org/msite/main/cn",
+   "sourceUrl": "http://csp2026.meetingchina.org/msite/main/cn",
+   "checkedOn": "2026-12-25",
+   "note": "日期来自上一届闭幕公告，2027 年的正式通知还没有发布。",
+   "deadlines": []
+  },
+  {
+   "id": "eabct-2027",
+   "type": "conference",
+   "shortName": "EABCT",
+   "name": "欧洲行为与认知疗法协会大会",
+   "fullName": "EABCT Congress 2027",
+   "organizer": "European Association for Behavioural and Cognitive Therapies; Polish Association for Cognitive and Behavioural Therapy",
+   "start": "2027-09-08",
+   "end": "2027-09-11",
+   "country": "波兰",
+   "city": "华沙",
+   "url": "https://eabctcongress.org/",
+   "sourceUrl": "https://wccbt.org/eabct-congress-2027-warsaw-september-2027/",
+   "checkedOn": "2026-12-25",
+   "note": "投稿截止日期未公布。",
+   "deadlines": [
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-07-01",
+     "sourceUrl": "https://eabctcongress.org/index.php/registration-2/"
+    }
+   ]
+  },
+  {
+   "id": "isbd-2027",
+   "type": "conference",
+   "shortName": "ISBD",
+   "name": "国际双相障碍学会年会",
+   "fullName": "29th ISBD Annual Conference",
+   "organizer": "International Society for Bipolar Disorders",
+   "start": "2027-09-14",
+   "end": "2027-09-16",
+   "country": "葡萄牙",
+   "city": "波尔图",
+   "url": "https://www.isbd.org/annual-conference/",
+   "sourceUrl": "https://www.isbd.org/annual-conference/",
+   "checkedOn": "2026-12-25",
+   "note": "官网同一页的标题写 9 月 14–17 日，正文写 14–16 日，这里按正文。",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "专题与工作坊投稿",
+     "date": "2027-01-14",
+     "sourceUrl": "https://www.isbd.org/annual-conference/"
+    },
+    {
+     "group": "submission",
+     "label": "海报与口头投稿",
+     "date": "2027-03-01",
+     "sourceUrl": "https://www.isbd.org/annual-conference/"
+    }
+   ]
+  },
+  {
+   "id": "isrii-2027",
+   "type": "conference",
+   "shortName": "ISRII",
+   "name": "国际互联网干预研究学会科学会议",
+   "fullName": "ISRII 15th Scientific Meeting",
+   "organizer": "International Society for Research on Internet Interventions",
+   "start": "2027-09-21",
+   "end": "2027-09-23",
+   "country": "丹麦",
+   "city": "奥胡斯",
+   "url": "https://isrii.org/isrii-15th-scientific-meeting/",
+   "sourceUrl": "https://isrii.org/isrii-15th-scientific-meeting/",
+   "checkedOn": "2026-12-25",
+   "note": "会前工作坊 9 月 20 日。官网注明日期可能调整。",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "摘要投稿",
+     "date": "2027-03-03",
+     "sourceUrl": "https://isrii.org/isrii-15th-scientific-meeting/"
+    },
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-07-18",
+     "sourceUrl": "https://isrii.org/isrii-15th-scientific-meeting/"
+    }
+   ]
+  },
+  {
+   "id": "istss-2027",
+   "type": "conference",
+   "shortName": "ISTSS",
+   "name": "国际创伤应激研究学会年会",
+   "fullName": "ISTSS 43rd Annual Meeting",
+   "organizer": "International Society for Traumatic Stress Studies",
+   "start": "2027-09-22",
+   "end": "2027-09-25",
+   "country": "美国",
+   "city": "华盛顿",
+   "url": "https://istss.org/annual-meeting-hub/",
+   "sourceUrl": "https://istss.org/annual-meeting-hub/",
+   "checkedOn": "2026-12-25",
+   "note": "征稿已发布，官网没有写截止日期。",
+   "deadlines": []
+  },
+  {
+   "id": "wpa-2027",
+   "type": "conference",
+   "shortName": "WPA",
+   "name": "世界精神医学大会",
+   "fullName": "27th World Congress of Psychiatry",
+   "organizer": "World Psychiatric Association",
+   "start": "2027-11-04",
+   "end": "2027-11-07",
+   "country": "哥伦比亚",
+   "city": "卡塔赫纳",
+   "url": "https://wcp-congress.com/",
+   "sourceUrl": "https://www.wpanet.org/upcoming-congresses-events/",
+   "checkedOn": "2026-12-25",
+   "deadlines": []
+  },
+  {
+   "id": "abct-2027",
+   "type": "conference",
+   "shortName": "ABCT",
+   "name": "行为与认知疗法协会年会",
+   "fullName": "ABCT 61st Annual Convention",
+   "organizer": "Association for Behavioral and Cognitive Therapies",
+   "start": "2027-11-18",
+   "end": "2027-11-21",
+   "country": "美国",
+   "city": "新奥尔良",
+   "url": "https://www.abct.org/convention-ce/annual-conventions/",
+   "sourceUrl": "https://www.abct.org/convention-ce/annual-conventions/",
+   "checkedOn": "2026-12-25",
+   "deadlines": []
+  },
+  {
+   "id": "sips-2027",
+   "type": "conference",
+   "shortName": "SIPS",
+   "name": "心理科学改进学会年会",
+   "fullName": "SIPS 2027 Annual Meeting",
+   "organizer": "Society for the Improvement of Psychological Science",
+   "start": null,
+   "end": null,
+   "when": "2027 年 11 月",
+   "country": "澳大利亚",
+   "city": "墨尔本",
+   "url": "https://improvingpsych.org/previous-sips-meetings/",
+   "sourceUrl": "https://improvingpsych.org/previous-sips-meetings/",
+   "checkedOn": "2026-12-25",
+   "note": "官网只公布到 2027 年 11 月。",
+   "deadlines": []
+  },
+  {
+   "id": "sra-2028",
+   "type": "conference",
+   "shortName": "SRA",
+   "name": "青少年研究学会双年会",
+   "fullName": "SRA 2028 Biennial Meeting",
+   "organizer": "Society for Research on Adolescence",
+   "start": "2028-04-19",
+   "end": "2028-04-22",
+   "country": "美国",
+   "city": "华盛顿",
+   "url": "https://www.s-r-a.org/biennial-conference",
+   "sourceUrl": "https://www.s-r-a.org/biennial-conference",
+   "checkedOn": "2026-12-25",
+   "note": "两年一届。",
+   "deadlines": []
+  },
+  {
+   "id": "issbd-2028",
+   "type": "conference",
+   "shortName": "ISSBD",
+   "name": "国际行为发展研究学会双年会",
+   "fullName": "29th Biennial Meeting of the ISSBD",
+   "organizer": "International Society for the Study of Behavioural Development",
+   "start": "2028-07-16",
+   "end": "2028-07-20",
+   "country": "加拿大",
+   "city": "魁北克城",
+   "url": "https://issbd.org/events/29th-biennial-meeting-of-the-issbd/",
+   "sourceUrl": "https://issbd.org/events/29th-biennial-meeting-of-the-issbd/",
+   "checkedOn": "2026-12-25",
+   "note": "两年一届。",
+   "deadlines": []
+  },
+  {
+   "id": "iacapap-2028",
+   "type": "conference",
+   "shortName": "IACAPAP",
+   "name": "国际儿童青少年精神医学大会",
+   "fullName": "28th IACAPAP World Congress",
+   "organizer": "International Association for Child and Adolescent Psychiatry and Allied Professions",
+   "start": "2028-09-19",
+   "end": "2028-09-22",
+   "country": "新西兰",
+   "city": "奥克兰",
+   "url": "https://www.iacapap-congress.com/",
+   "sourceUrl": "https://www.iacapap-congress.com/",
+   "checkedOn": "2026-12-25",
+   "note": "投稿和注册预计 2027 年 9 月开放。",
+   "deadlines": []
+  },
+  {
+   "id": "ccns-2027",
+   "type": "conference",
+   "shortName": "",
+   "name": "第十四届认知神经科学学术年会",
+   "fullName": "第十四届认知神经科学学术年会",
+   "organizer": "中国心理学会认知神经科学专业委员会、深圳大学、广东省认知科学学会",
+   "start": "2027-01-15",
+   "end": "2027-01-17",
+   "country": "中国",
+   "city": "深圳",
+   "url": "https://cn2027.psysoc.org.cn/",
+   "sourceUrl": "https://mp.weixin.qq.com/s/8ZzjuyWRqoOJxAUnIDRNmQ",
+   "checkedOn": "2026-12-25",
+   "note": "录用通知 1 月 10 日前发出，未录用也可以参会。",
+   "students": {
+    "forum": "硕博论坛（从研究生摘要中选 10 人）"
+   },
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "摘要投稿",
+     "date": "2026-12-31",
+     "sourceUrl": "https://mp.weixin.qq.com/s/8ZzjuyWRqoOJxAUnIDRNmQ"
+    }
+   ]
+  },
+  {
+   "id": "dpec-2027",
+   "type": "conference",
+   "shortName": "DPEC",
+   "name": "数字心理学与教育大会",
+   "fullName": "Digital Psychology and Education Conference 2027 (DPEC 2027)",
+   "organizer": "爱思唯尔、中山大学、香港理工大学",
+   "start": "2027-06-17",
+   "end": "2027-06-20",
+   "country": "中国",
+   "city": "深圳",
+   "url": "https://www.elsevier.com/en-gb/events/conferences/all/digital-psychology-and-education-conference",
+   "sourceUrl": "https://www.elsevier.com/en-gb/events/conferences/all/digital-psychology-and-education-conference",
+   "checkedOn": "2026-12-25",
+   "deadlines": [
+    {
+     "group": "submission",
+     "label": "摘要投稿",
+     "date": "2027-01-22",
+     "sourceUrl": "https://www.elsevier.com/en-gb/events/conferences/all/digital-psychology-and-education-conference"
+    },
+    {
+     "group": "attendance",
+     "label": "早鸟注册",
+     "date": "2027-03-26",
+     "sourceUrl": "https://www.elsevier.com/en-gb/events/conferences/all/digital-psychology-and-education-conference"
+    }
+   ]
+  },
+  {
+   "id": "psy-innovation-2027",
+   "type": "competition",
+   "shortName": "",
+   "name": "全国高校心理学专业本科生创新创业论坛",
+   "fullName": "2027年全国高校心理学专业本科生创新创业论坛",
+   "organizer": "教育部高等学校心理学类专业教学指导委员会",
+   "start": null,
+   "end": null,
+   "when": "2027 年 5 月下旬至 6 月",
+   "country": "中国",
+   "city": null,
+   "url": "https://cxcg.psy-hs.com/",
+   "sourceUrl": "https://mp.weixin.qq.com/s?__biz=MzIwMjgxNzI0NA==&mid=2247556114&idx=1&sn=bb4cb8246a77b284b456324a7c339645",
+   "checkedOn": "2026-12-25",
+   "note": "面向心理学专业在读本科生，由学校推荐参赛，先问本院教务的校内预赛时间。5 月下旬至 6 月是现场展示时间。",
+   "deadlines": [
+    {
+     "group": "application",
+     "label": "院校注册",
+     "date": "2027-03-08",
+     "opens": "2027-02-20",
+     "sourceUrl": "https://mp.weixin.qq.com/s?__biz=MzIwMjgxNzI0NA==&mid=2247556114&idx=1&sn=bb4cb8246a77b284b456324a7c339645"
+    },
+    {
+     "group": "submission",
+     "label": "作品提交",
+     "date": "2027-04-11",
+     "opens": "2027-03-15",
+     "sourceUrl": "https://mp.weixin.qq.com/s?__biz=MzIwMjgxNzI0NA==&mid=2247556114&idx=1&sn=bb4cb8246a77b284b456324a7c339645"
+    }
+   ]
+  },
+  {
+   "id": "ncps-2027",
+   "type": "conference",
+   "shortName": "",
+   "name": "第二十七届全国心理学学术会议",
+   "fullName": "第二十七届全国心理学学术会议",
+   "organizer": "中国心理学会",
+   "start": null,
+   "end": null,
+   "when": "2027 年",
+   "country": "中国",
+   "city": null,
+   "url": "https://www.cpsbeijing.org/",
+   "sourceUrl": "https://mp.weixin.qq.com/s/UwXgFwTVZehAn6s3qiq7gQ",
+   "checkedOn": "2026-12-25",
+   "note": "学会 2026 年 6 月发通知征集承办单位，时间和地点还没有公布。",
+   "deadlines": []
+  }
+ ]
+}

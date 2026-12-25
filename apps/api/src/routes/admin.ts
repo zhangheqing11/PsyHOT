@@ -9,6 +9,7 @@ import { exportGold, labelOf, listLabels, setLabel, type LabelListFilters } from
 import { modelsOverview, switchModel } from "@aihot/backend/admin/models";
 
 import { contentChain, detachFromFact, mergeStories, overrideFields, rerun, searchContent, setSeoIndexed, setVisibility } from "@aihot/backend/admin/content";
+import { listNotices, setNoticeShown } from "@aihot/backend/admin/calendar";
 import { banSource, eraseFeedback, feedbackScreenshot, listFeedback, unbanSource, updateFeedback } from "@aihot/backend/admin/feedback";
 import { listMonitorEvents, listMonitorPosts, relinkPost, resolveMonitorPost, reviewReceipt, setWithdrawn, updateMonitorEvent } from "@aihot/backend/admin/monitor";
 import { releaseReceipt, requeueFailedArticles, resolveDelivery, runsOverview } from "@aihot/backend/admin/runs";
@@ -108,6 +109,10 @@ export function registerAdmin(app: FastifyInstance) {
   }));
 
   // Runs (F20)
+  // Academic calendar: the notices the site read by itself
+  app.get("/api/admin/calendar", adminHandler(async (req) => listNotices({ status: q(req).status, page: page(req) })));
+  app.post("/api/admin/calendar/:id/shown", adminHandler(async (req, reply, admin) => orNotFound(req, reply, await setNoticeShown(Number(param(req, "id")), body(req).shown === true, actorOf(admin)))));
+
   app.get("/api/admin/runs", adminHandler(async () => runsOverview()));
   app.post("/api/admin/receipts/:id/release", adminHandler(async (req, reply, admin) => orNotFound(req, reply, await releaseReceipt(Number(param(req, "id")), body(req) as never, actorOf(admin)))));
   app.post("/api/admin/deliveries/:id/resolve", adminHandler(async (req, reply, admin) => orNotFound(req, reply, await resolveDelivery(Number(param(req, "id")), body(req) as never, actorOf(admin)))));

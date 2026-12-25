@@ -95,12 +95,15 @@ export function readable(html: string, url: string): ExtractedBody | null {
 // Aliyun's acw_sc__v2 on 健康界).
 const REFUSED = new Set([401, 403, 407, 412, 429, 451]);
 const ROBOT_CHECKED = /(^|\.)(sciencedirect\.com|nhc\.gov\.cn|nmpa\.gov\.cn|cn-healthcare\.com)$/i;
+// Preprint pages that show only the abstract the source already gave: a paid reading adds nothing but a second scoring.
+const ABSTRACT_ONLY = /(^|\.)psyarxiv\.org$/i;
 
-/** Whether a fallback reader may be asked for this page: not when its site refused us or checks for robots. */
+/** Whether a fallback reader may be asked for this page: not when its site refused us or checks for robots, nor for a bare abstract. */
 export function fallbackAllowed(url: string, status: number | null): boolean {
   if (status !== null && REFUSED.has(status)) return false;
   try {
-    return !ROBOT_CHECKED.test(new URL(url).hostname);
+    const { hostname } = new URL(url);
+    return !ROBOT_CHECKED.test(hostname) && !ABSTRACT_ONLY.test(hostname);
   } catch {
     return false;
   }

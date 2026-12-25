@@ -7,12 +7,18 @@ import type { GroupInfo, FeedItemSummary, TimelineFilters } from "@aihot/contrac
 import { CATEGORY_LABELS, CATEGORY_TRACK, IMPACT_LABELS, industryRolesOn, industryRoleScoringOn } from "@aihot/contracts/taxonomy";
 import { SelectedBadge } from "../../components/ui/Badge";
 import { ScoreLabel } from "../../components/ui/Score";
+import { PsyBrainScore } from "../../components/ui/PsyBrainScore";
 import { MediaThumbs, SourceLine, StarButton } from "./parts";
+import { Discussions } from "./Discussions";
 import { GroupDevelopments, GroupSources, LatestDevelopment } from "./ReadingGroup";
 import { QuotedLine } from "../item/QuotedPost";
 import { IconChevronDown } from "../../components/icons";
+import { beijingDate, monthDay } from "../../lib/format";
 import { countExpand, getExpandedIds, setExpanded } from "../../lib/expanded-state";
 import { MOBILE_COPY } from "../../lib/mobile-copy";
+
+/** Journals reach us a few days after publication as a matter of course; only a longer gap is worth a note. */
+const PUBLISHED_EARLIER_MS = 7 * 86_400_000;
 
 export interface FeedItemProps {
   item: FeedItemSummary;
@@ -44,6 +50,8 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
   // without one it has no badge. Academic items keep their category.
   const byImpact = industryRolesOn() && !!item.category && CATEGORY_TRACK[item.category] === "industry";
   const hideScore = industryRoleScoringOn() && !!item.category && CATEGORY_TRACK[item.category] === "industry";
+  // A paper found through its coverage sits on the day it was found; say when it came out.
+  const publishedEarlier = !isX && !!item.publishedAt && Date.parse(item.timelineAt) - Date.parse(item.publishedAt) > PUBLISHED_EARLIER_MS;
   const hotPick = industryRoleScoringOn() && item.hotPick;
   const showBadge = showTags && !!item.category && (!byImpact || !!item.impact);
 
@@ -51,6 +59,7 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
     <article className="relative min-w-0 lg:card lg:card-hover lg:px-[18px] lg:pb-[14px] lg:pt-[15px]" data-item-id={item.id}>
       <header className="flex min-h-[18px] items-center gap-2 text-[12.5px] leading-[18px] text-ink-4">
         <SourceLine item={item} className="text-ink-4" />
+        {publishedEarlier && <span className="num shrink-0">{monthDay(beijingDate(item.publishedAt!))}发表</span>}
         {fieldPick ? (
           <span className="shrink-0 rounded border border-line px-1 text-[11px] leading-[16px] text-ink-4">领域精选</span>
         ) : item.selected && (
@@ -61,7 +70,7 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
         {item.promotion && <span className="shrink-0 rounded border border-line px-1 text-[11px] leading-[16px] text-ink-4">推广</span>}
         {hotPick && <span className="shrink-0 rounded border border-line px-1 text-[11px] leading-[16px] text-ink-4">热点</span>}
         <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
-          {!hideScore && <>
+          {item.psybrain ? <PsyBrainScore psybrain={item.psybrain} place="topic" paperId={item.id} /> : !hideScore && <>
             <span className="hidden lg:inline-flex">
               <ScoreLabel score={item.score} />
             </span>
@@ -129,10 +138,11 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
       )}
 
       {group && <LatestDevelopment group={group} />}
-      {(showSources || showDevelopments) && (
+      {(showSources || showDevelopments || !!item.discussions?.length) && (
         <div className="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1">
           {showSources && <GroupSources group={group!} filters={filters} parentId={item.id} />}
           {showDevelopments && <GroupDevelopments group={{ ...group!, story: group!.story! }} filters={filters} parentId={item.id} />}
+          <Discussions discussions={item.discussions} />
         </div>
       )}
 

@@ -25,8 +25,8 @@ async function makeStale(articleId: string) {
 }
 
 before(async () => {
-  await sql`INSERT INTO sources (id, name, kind, participation_mode, next_fetch_at)
-            VALUES (${sourceId}, 'Test budget pause', 'rss', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, participation_mode, next_fetch_at)
+            VALUES (${sourceId}, 'Test budget pause', 'rss', 'literature', 'editorial', '2100-01-01')`;
 });
 
 after(async () => {

@@ -1,0 +1,239 @@
+{
+ "message": {
+  "items": [
+   {
+    "DOI": "10.31234/3z3rm",
+    "title": [
+     "Adaptive Threat Processing Under Uncertainty: Toward an Integrative Framework of Appraisal, Attention, and Behavior"
+    ],
+    "created": {
+     "date-time": "2026-12-24T18:04:30Z"
+    },
+    "posted": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       24
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.psyarxiv.org/preprint/3z3rm"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>",
+    "relation": {
+     "has-version": [
+      {
+       "id": "10.31234/3z3rm_v1"
+      },
+      {
+       "id": "10.31234/3z3rm_v1"
+      }
+     ]
+    }
+   },
+   {
+    "DOI": "10.31234/k5ghw",
+    "title": [
+     "Teaching Estimation in Your Neuroscience Curriculum"
+    ],
+    "created": {
+     "date-time": "2026-12-04T09:42:01Z"
+    },
+    "posted": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       7
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.psyarxiv.org/preprint/k5ghw"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>",
+    "relation": {
+     "has-version": [
+      {
+       "id": "10.31234/k5ghw_v1"
+      },
+      {
+       "id": "10.31234/k5ghw_v2"
+      },
+      {
+       "id": "10.31234/k5ghw_v2"
+      },
+      {
+       "id": "10.31234/k5ghw_v1"
+      }
+     ]
+    }
+   },
+   {
+    "DOI": "10.31234/osf.io/q8jrd",
+    "title": [
+     "Incentivizing Open Science: Examining the Open Data Citation Advantage in Visual Search Research"
+    ],
+    "created": {
+     "date-time": "2026-12-17T20:38:04Z"
+    },
+    "posted": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       17
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.psyarxiv.org/preprint/q8jrd"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>",
+    "relation": {
+     "has-version": [
+      {
+       "id": "10.31234/osf.io/q8jrd_v1"
+      },
+      {
+       "id": "10.31234/osf.io/q8jrd_v2"
+      },
+      {
+       "id": "10.31234/osf.io/q8jrd_v3"
+      },
+      {
+       "id": "10.31234/osf.io/q8jrd_v4"
+      },
+      {
+       "id": "10.31234/osf.io/q8jrd_v4"
+      }
+     ]
+    }
+   },
+   {
+    "DOI": "10.31234/osf.io/pwat2",
+    "title": [
+     "Effects of Error and Response Conflict on Working Memory Maintenance and Retroactive Interference"
+    ],
+    "created": {
+     "date-time": "2026-12-17T22:12:34Z"
+    },
+    "posted": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       17
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.psyarxiv.org/preprint/pwat2"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>",
+    "relation": {
+     "has-version": [
+      {
+       "id": "10.31234/osf.io/pwat2_v1"
+      },
+      {
+       "id": "10.31234/osf.io/pwat2_v2"
+      },
+      {
+       "id": "10.31234/osf.io/pwat2_v2"
+      }
+     ]
+    }
+   },
+   {
+    "DOI": "10.31234/osf.io/2d38g",
+    "title": [
+     "Psychometric Decomposition of STAI-T and STAI-S: Estimating Trait-Like Variance with a Trait–State–Occasion Model"
+    ],
+    "created": {
+     "date-time": "2026-12-24T18:07:38Z"
+    },
+    "posted": {
+     "date-parts": [
+      [
+       2026,
+       7,
+       19
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.psyarxiv.org/preprint/2d38g"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>",
+    "relation": {
+     "has-version": [
+      {
+       "id": "10.31234/osf.io/2d38g_v1"
+      },
+      {
+       "id": "10.31234/osf.io/2d38g_v2"
+      },
+      {
+       "id": "10.31234/osf.io/2d38g_v1"
+      },
+      {
+       "id": "10.31234/osf.io/2d38g_v2"
+      }
+     ]
+    }
+   },
+   {
+    "DOI": "10.31234/26jgs_v1",
+    "title": [
+     "Dimensions of Childhood Adversity, Emotion Expertise, and Psychological Functioning in College Students"
+    ],
+    "created": {
+     "date-time": "2026-12-17T15:05:52Z"
+    },
+    "posted": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       17
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.psyarxiv.org/preprint/26jgs/v1"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>",
+    "relation": {
+     "is-version-of": [
+      {
+       "id": "10.31234/26jgs"
+      },
+      {
+       "id": "10.31234/26jgs"
+      }
+     ],
+     "has-version": [
+      {
+       "id": "10.31234/26jgs_v2"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

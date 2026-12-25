@@ -1,0 +1,140 @@
+{
+ "message": {
+  "items": [
+   {
+    "DOI": "10.2196/108791",
+    "title": [
+     "Mental Health Benchmarks for Large Language Models: Systematic Scoping Review"
+    ],
+    "created": {
+     "date-time": "2026-12-24T20:11:40Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       24
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.jmir.org/2026/1/e108791"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>"
+   },
+   {
+    "DOI": "10.2196/57966",
+    "title": [
+     "Impacts of Social Media Body Positivity Content on Women’s Body Satisfaction: Meta-Analysis of Randomized Controlled Trials"
+    ],
+    "created": {
+     "date-time": "2026-12-16T16:16:15Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       16
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.jmir.org/2026/1/e57966"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>"
+   },
+   {
+    "DOI": "10.2196/98304",
+    "title": [
+     "Women’s Attitudes, Associated Factors, and Preferences Toward the Application of Artificial Intelligence in Mammography-Based Breast Cancer Screening: Scoping Review"
+    ],
+    "created": {
+     "date-time": "2026-11-18T15:25:07Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       16
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.jmir.org/2026/1/e98304"
+     }
+    },
+    "abstract": "<jats:p>Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture. Abstract text removed from this fixture.</jats:p>"
+   },
+   {
+    "DOI": "10.2196/117368",
+    "title": [
+     "Correction: A New Computer-Based Cognitive Measure for Early Detection of Dementia Risk (Japan Cognitive Function Test): Validation Study"
+    ],
+    "created": {
+     "date-time": "2026-12-08T21:05:08Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       12,
+       8
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.jmir.org/2026/1/e117368"
+     }
+    },
+    "abstract": "<jats:p><jats:p/>…</jats:p>",
+    "relation": {
+     "has-preprint": [
+      {
+       "id": "10.2196/preprints.117368"
+      }
+     ]
+    }
+   },
+   {
+    "DOI": "10.2196/116560",
+    "title": [
+     "Retraction: A Social Media Organizational Productivity Model: Insights From Public Health Professionals"
+    ],
+    "created": {
+     "date-time": "2026-11-16T21:05:06Z"
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2026,
+       11,
+       16
+      ]
+     ]
+    },
+    "resource": {
+     "primary": {
+      "URL": "https://www.jmir.org/2026/1/e116560"
+     }
+    },
+    "abstract": "<jats:p><jats:p/>…</jats:p>",
+    "relation": {
+     "has-preprint": [
+      {
+       "id": "10.2196/preprints.116560"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

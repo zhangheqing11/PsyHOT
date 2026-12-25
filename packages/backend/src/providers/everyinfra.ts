@@ -137,6 +137,39 @@ export async function everyInfraMpArticle(articleUrl: string, opts: { subject: s
   };
 }
 
+const MP_COUNTS = {
+  views: ["read", "reads", "read_count", "read_num", "view", "views", "view_count"],
+  like_count: ["like", "likes", "like_count", "like_num"],
+  collect_count: ["collect", "collects", "collect_count", "collect_num", "favorite", "favorites"],
+  comment_count: ["comment", "comments", "comment_count", "comment_num"],
+  share_count: ["share", "shares", "share_count", "share_num", "forward"],
+} as const;
+
+/** Counts only order reports under a paper: they never take the share that reads new articles. */
+export const METRICS_POOL = "everyinfra:metrics";
+
+/** A WeChat article's public counts, under the names articles.raw keeps them by; absent ones are left out. */
+export async function everyInfraMpMetrics(articleUrl: string, opts: { subject: string }) {
+  const call = await everyInfraCall<unknown>({
+    platform: "wechat_oa",
+    action: "article_metrics",
+    params: { url: articleUrl },
+    subject: opts.subject,
+    purpose: "mp_metrics",
+    pool: METRICS_POOL,
+  });
+  const first = Array.isArray(call.results) ? call.results[0] : call.results;
+  const row = first && typeof first === "object" ? first as Record<string, unknown> : {};
+  const nested = row.metrics && typeof row.metrics === "object" ? row.metrics as Record<string, unknown> : {};
+  const counts: Partial<Record<keyof typeof MP_COUNTS, number>> = {};
+  for (const [name, keys] of Object.entries(MP_COUNTS) as Array<[keyof typeof MP_COUNTS, readonly string[]]>) {
+    // WeChat shows "100000+" beyond its own limit.
+    const value = keys.map((key) => row[key] ?? nested[key]).find((v) => typeof v === "number" ? v >= 0 : typeof v === "string" && /^\d+\+?$/.test(v));
+    if (value !== undefined) counts[name] = Math.trunc(Number.parseFloat(String(value)));
+  }
+  return { counts, receiptId: call.receiptId };
+}
+
 /** Operator-run account discovery and resolution have their own share: they never take collection's. */
 export const DISCOVERY_POOL = "everyinfra:discovery";
 

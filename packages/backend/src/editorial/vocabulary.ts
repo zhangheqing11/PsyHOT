@@ -25,6 +25,10 @@ export function normalizeTags(v: unknown, opts: { max?: number; fallbackCategory
   return [category, ...tags.filter((t) => t !== category)].slice(0, max);
 }
 
+const ZH_COUNT = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+/** How many choices a prompt offers (“十选一”), counted from the vocabulary. */
+export const zhCount = (n: number) => ZH_COUNT[n] ?? String(n);
+
 /** The category guide of one track's categories, for the structure step's second question. */
 export const trackGuide = (track: "academic" | "industry") =>
   CATEGORIES.filter((c) => c.track === track).map((c) => `- ${c.key}（${c.label}）：${c.guide}`).join("\n");

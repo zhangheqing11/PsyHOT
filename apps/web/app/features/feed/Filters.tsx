@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Form, Link, useNavigation, useSearchParams } from "react-router";
 import { useNavigate } from "react-router";
 import { FEATURES } from "@aihot/industry/features";
-import { CATEGORY_LABELS, CATEGORY_TRACK, CHANNEL_LABELS, industryRolesOn, PUBLIC_API_CATEGORY_KEYS, ROLE_KEYS, ROLE_LABELS, TRACK_LABELS, type CategoryKey, type ChannelKey, type RegionKey, type RoleKey, type TrackKey } from "@aihot/contracts/taxonomy";
+import { CATEGORY_LABELS, CATEGORY_TRACK, industryRolesOn, PUBLIC_API_CATEGORY_KEYS, ROLE_KEYS, ROLE_LABELS, TRACK_LABELS, type CategoryKey, type ChannelKey, type RegionKey, type RoleKey, type TrackKey } from "@aihot/contracts/taxonomy";
 import { IconCheck, IconChevronDown, IconClose, IconSearch } from "../../components/icons";
 import { Menu, MenuItem } from "../../components/ui/Menu";
 import { PillTabs, PlainTabs } from "../../components/ui/Tabs";
@@ -24,9 +24,8 @@ export function hrefWith(base: string, params: URLSearchParams, patch: Record<st
 }
 
 /**
- * The feed's one filter row (精选 and 全部动态 alike): 全部, 一手, then the categories. One choice at a
- * time: picking 一手 clears the category and picking a category clears 一手. Older 资讯 / X links
- * still filter; the row then shows 全部.
+ * The feed's one filter row (精选 and 全部动态 alike): 全部, then the categories. Older 一手 / 资讯 / X
+ * links still filter; the row then shows 全部.
  */
 export function TrackTabs({ base, track, layoutId, size = "md", className = "" }: { base: string; track?: TrackKey | null; layoutId: string; size?: "md" | "sm"; className?: string }) {
   const [params] = useSearchParams();
@@ -112,10 +111,9 @@ export function CategoryTabs({ base, category, channel = "all", track, role, lay
     : [...PUBLIC_API_CATEGORY_KEYS];
   const items = [
     { key: "all", label: "全部", to: hrefWith(base, params, { category: null, channel: null }) },
-    { key: "firstParty", label: CHANNEL_LABELS.firstParty, to: hrefWith(base, params, { category: null, channel: "firstParty" }) },
     ...categoryKeys.map((k) => ({ key: k, label: CATEGORY_LABELS[k], to: hrefWith(base, params, { category: k, channel: null }) })),
   ];
-  const active = channel === "firstParty" ? "firstParty" : (category ?? "all");
+  const active = category ?? "all";
   if (variant === "plain") return <PlainTabs items={items} active={active} label="筛选" className={className} />;
   return <PillTabs items={items} active={active} layoutId={layoutId} label="筛选" size={size} className={className} />;
 }

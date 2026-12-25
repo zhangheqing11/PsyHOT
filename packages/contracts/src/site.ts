@@ -67,10 +67,30 @@ export interface ItemSummary {
   channel: "news" | "x";
   story: StoryRef | null;
   x: XPostView | null;
+  /** Reports and commentary confirmed to be about this paper, most read first; absent when there are none. */
+  discussions?: PaperDiscussion[];
+  /** PsyBrain's own score of the same paper; absent when PsyBrain did not select it. */
+  psybrain?: PsyBrainRef;
+}
+
+/** Coverage of a paper (a WeChat article, a news story); links go to the original address. */
+export interface PaperDiscussion {
+  id: string;
+  title: string;
+  source: string;
+  url: string;
+  publishedAt: string | null;
+  language: "zh" | "other";
+}
+
+export interface PsyBrainRef {
+  score: number;
+  /** The paper's page on PsyBrain. */
+  url: string;
 }
 
 /** The fields rendered by a site feed card; full original text lives in the item detail. */
-export interface FeedItemSummary extends Pick<ItemSummary, "id" | "title" | "summary" | "reason" | "publishedAt" | "timelineAt" | "category" | "tags" | "roles" | "impact" | "hotPick" | "selectedRoles" | "score" | "selected" | "channel"> {
+export interface FeedItemSummary extends Pick<ItemSummary, "id" | "title" | "summary" | "reason" | "publishedAt" | "timelineAt" | "category" | "tags" | "roles" | "impact" | "hotPick" | "selectedRoles" | "score" | "selected" | "channel" | "discussions" | "psybrain"> {
   source: Pick<SourceRef, "name">;
   /** The industry's own advertising (only listed in the full feed); absent otherwise. */
   promotion?: true;
@@ -164,6 +184,8 @@ export interface AbstractView {
   translationStatus: "pending" | "translated" | "failed" | "skipped" | null;
 }
 
+export interface PaperLink { id: string; title: string; source: string; relation: "paper" | "report" }
+
 export interface ItemDetail extends ItemSummary {
   readingMode: "full" | "summary-only";
   author: string | null;
@@ -173,6 +195,8 @@ export interface ItemDetail extends ItemSummary {
   body: { zh: string | null; original: string | null; zhKind: "translation" | "original" | null; complete: boolean } | null;
   outline: OutlineEntry[];
   relatedStories: StoryRef[];
+  /** Identified citation links, distinct from a claim that two reports describe the same event. */
+  paperLinks?: PaperLink[];
   indexable: boolean;
   markdownAvailable: boolean;
   group: GroupInfo | null;

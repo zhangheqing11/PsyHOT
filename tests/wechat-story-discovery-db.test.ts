@@ -45,7 +45,7 @@ async function fixture(t: TestContext) {
   const storyIds: number[] = [];
   const articleIds: string[] = [];
   for (const [region, id] of Object.entries(sources)) {
-    await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, region) VALUES (${id}, ${`Discovery reports ${region}`}, 'external', 'T1', 'editorial', ${region})`;
+    await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, region) VALUES (${id}, ${`Discovery reports ${region}`}, 'external', 'literature', 'T1', 'editorial', ${region})`;
   }
   t.after(async () => {
     mode = "normal";

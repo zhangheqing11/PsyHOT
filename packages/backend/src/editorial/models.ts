@@ -19,9 +19,9 @@ export interface Capability {
 export const CAPABILITIES = {
   prefilter: { label: "精选预筛（是否属于这个行业，宽召回）", env: "PREFILTER_MODEL", default: "default", purposes: ["prefilter_article"] },
   score: { label: "精选评分（两次独立评分，按信源分级门槛）", env: "SCORE_MODEL", default: "default", purposes: ["score_article"] },
-  scoreDims: { label: "学界五维评分（粗筛后，思考模型评估五个维度）", env: "SCORE_DIMS_MODEL", default: "default-think", purposes: ["score_dims"] },
+  scoreDims: { label: "五维评分（粗筛后，思考模型评估五个维度）", env: "SCORE_DIMS_MODEL", default: "default-think", purposes: ["score_dims"] },
   scoreRoles: {
-    label: "业界角色评分（engine=jev 时用 TYPESAFE_MODEL；engine=llm 时用思考模型）",
+    label: "从业者角色评分（已停用；engine=jev 时用 TYPESAFE_MODEL；engine=llm 时用思考模型）",
     get env() { return SELECTION.industryRoles.engine === "jev" ? "TYPESAFE_MODEL" : "SCORE_ROLES_MODEL"; },
     get default() { return SELECTION.industryRoles.engine === "jev" ? "jev-1.14.0" : "default-think"; },
     purposes: ["score_roles"],

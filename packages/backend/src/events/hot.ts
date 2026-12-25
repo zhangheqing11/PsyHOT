@@ -2,17 +2,18 @@
 // weighted by the story's quality. Each participant counts once per window (repeat collection does
 // not add heat) and decays with the half-life; the source time (not collection time) places evidence
 // in the window. Quality is the story's best selection score / 100 (50 when unscored). A story enters
-// with two participants, or with one when it was selected. A participant whose report carries public
+// when it holds a pool item (a paper, or a notice of research policy or a guideline) and has two
+// participants, or one reporting source when it was selected; coverage and social discussion take part
+// but never found an entry. A participant whose report carries public
 // engagement (likes, saves, comments, shares on Xiaohongshu or WeChat) weighs up to HOT.engagement.maxWeight.
 import { HOT } from "@aihot/industry/selection";
-import { CATEGORY_TRACK, isCategoryKey, type TrackKey } from "@aihot/contracts/taxonomy";
 import { sql } from "../db.ts";
 import { tierRank, type HotEntry } from "./hot-read.ts";
 
 const WINDOW_HOURS = HOT.windowHours;
 const HALF_LIFE_HOURS = HOT.halfLifeHours;
 const MIN_PARTICIPANTS = 2;
-export const HOT_RULE_VERSION = `heat-v6-${WINDOW_HOURS}h-halflife${HALF_LIFE_HOURS}h-quality-tracks-engagement-byheat-material-identity`;
+export const HOT_RULE_VERSION = `heat-v7-${WINDOW_HOURS}h-halflife${HALF_LIFE_HOURS}h-quality-papers-engagement-byheat-material-identity`;
 
 /** A count in the stored listing item (EveryInfra names them like_count, collect_count…); 0 when absent. */
 const count = (key: string) => sql`(CASE WHEN jsonb_typeof(a.raw->${key}) = 'number' THEN greatest((a.raw->>${key})::numeric, 0) ELSE 0 END)`;
@@ -42,6 +43,8 @@ interface HeatRow {
   signal_participants: number;
   /** A publication of the story is selected (and visible at the time). */
   selected: boolean;
+  /** The story holds a public pool item. */
+  in_pool: boolean;
 }
 
 interface SourceClock {
@@ -109,7 +112,7 @@ async function heatRows(at: Date, behind: string[] = []): Promise<HeatRow[]> {
     )
     SELECT a.story_id, st.public_id::text AS public_id, st.title, st.first_report_at, st.latest_at, a.participants,
            a.heat * w.q AS heat, a.heat_prev * w.q AS heat_prev, a.heat_obs * w.q AS heat_obs, a.heat_prev_obs * w.q AS heat_prev_obs,
-           a.behind_participants, a.recent6h, a.editorial_participants, a.signal_participants, coalesce(q.selected, false) AS selected
+           a.behind_participants, a.recent6h, a.editorial_participants, a.signal_participants, coalesce(q.selected, false) AS selected, q.story_id IS NOT NULL AS in_pool
     FROM agg a JOIN stories st ON st.id = a.story_id
     LEFT JOIN quality q ON q.story_id = a.story_id
     CROSS JOIN LATERAL (SELECT coalesce(q.q, ${UNSCORED} / 100.0) AS q) w
@@ -123,63 +126,29 @@ export function heatIndex(heat: number): number {
 /** Stories that may enter the ranking at `at`, hottest first. */
 export async function hotCandidates(at: Date, behind: string[] = []): Promise<HeatRow[]> {
   const rows = (await heatRows(at, behind)).filter((r) =>
-    Number(r.editorial_participants) >= 1 && (Number(r.participants) >= MIN_PARTICIPANTS || (HOT.singleSourceIfSelected && r.selected)));
+    r.in_pool && (Number(r.participants) >= MIN_PARTICIPANTS || (HOT.singleSourceIfSelected && r.selected && Number(r.editorial_participants) >= 1)));
   return rows.sort((a, b) => Number(b.heat) - Number(a.heat) || (b.latest_at?.getTime() ?? 0) - (a.latest_at?.getTime() ?? 0));
 }
 
-export interface RankedHotCandidate {
-  entry: HotEntry;
-  tracks: Set<TrackKey>;
-}
-
-/** Places on each list; a source fills at most two of them with stories it alone reports. */
+/** Places on the list; a source fills at most two of them with stories it alone reports. */
 const LIST_SIZE = 10;
 const SINGLE_PARTICIPANT_PER_SOURCE = 2;
-/** The combined list keeps this many places for each track that has stories. */
-const TRACK_FLOOR = 3;
 
-const byHeat = (a: RankedHotCandidate, b: RankedHotCandidate) => b.entry.heat - a.entry.heat || b.entry.latestAt.localeCompare(a.entry.latestAt);
-
-/** A story one source alone reports counts against that source's two places. */
-function capped(picked: RankedHotCandidate[], c: RankedHotCandidate): boolean {
-  if (c.entry.participantCount > 1) return false;
-  const source = c.entry.representativeSource ?? "";
-  return picked.filter((p) => p.entry.participantCount <= 1 && (p.entry.representativeSource ?? "") === source).length >= SINGLE_PARTICIPANT_PER_SOURCE;
-}
-
-/** A track's list (and the pool of the combined one): hottest first, within the per-source cap. */
-export function rankByHeat(candidates: RankedHotCandidate[], limit = LIST_SIZE): RankedHotCandidate[] {
-  const picked: RankedHotCandidate[] = [];
-  for (const c of [...candidates].sort(byHeat)) {
+/** The list: hottest first, within the per-source cap. */
+export function rankByHeat(candidates: HotEntry[], limit = LIST_SIZE): HotEntry[] {
+  const picked: HotEntry[] = [];
+  const alone = new Map<string, number>();
+  for (const e of [...candidates].sort((a, b) => b.heat - a.heat || b.latestAt.localeCompare(a.latestAt))) {
     if (picked.length >= limit) break;
-    if (!capped(picked, c)) picked.push(c);
+    if (e.participantCount <= 1) {
+      const source = e.representativeSource ?? "";
+      const n = alone.get(source) ?? 0;
+      if (n >= SINGLE_PARTICIPANT_PER_SOURCE) continue;
+      alone.set(source, n + 1);
+    }
+    picked.push(e);
   }
   return picked;
-}
-
-/**
- * The combined list: reserve three places per track, skipping capped stories and filling from later
- * candidates. Shared stories count for both floors; the rest go by heat, within the same source cap.
- */
-export function combinedSelection(academic: RankedHotCandidate[], industry: RankedHotCandidate[], all: RankedHotCandidate[]): RankedHotCandidate[] {
-  const picked: RankedHotCandidate[] = [];
-  const seen = new Set<number>();
-  const add = (c: RankedHotCandidate) => {
-    if (picked.length >= LIST_SIZE || seen.has(c.entry.storyId)) return;
-    seen.add(c.entry.storyId);
-    picked.push(c);
-  };
-  for (const track of [academic, industry]) {
-    let filled = 0;
-    for (const c of track) {
-      if (filled >= TRACK_FLOOR) break;
-      if (!seen.has(c.entry.storyId) && capped(picked, c)) continue;
-      add(c);
-      filled += 1;
-    }
-  }
-  for (const c of [...all].sort(byHeat)) if (!seen.has(c.entry.storyId) && !capped(picked, c)) add(c);
-  return picked.sort(byHeat);
 }
 
 export async function computeHotRanking(at = new Date()): Promise<{ id: number; entries: number }> {
@@ -187,10 +156,10 @@ export async function computeHotRanking(at = new Date()): Promise<{ id: number; 
 
   // Reports and window participants of every candidate, two queries in all; grouped by story below.
   const ids = rows.map((r) => r.story_id);
-  type Report = { story_id: number; id: string; url: string; title: string; source_name: string; first_party: boolean; selected: boolean; score: number | null; category: string | null; at: Date };
+  type Report = { story_id: number; id: string; url: string; title: string; source_name: string; first_party: boolean; selected: boolean; score: number | null; at: Date };
   type Participant = { story_id: number; name: string; kind: "editorial" | "signal"; tier: string; at: Date };
   const reportRows = await sql<Report[]>`
-    SELECT DISTINCT ON (f.story_id, p.article_id) f.story_id, p.article_id AS id, p.url, p.title, s.name AS source_name, p.first_party, p.selected, p.score, p.category,
+    SELECT DISTINCT ON (f.story_id, p.article_id) f.story_id, p.article_id AS id, p.url, p.title, s.name AS source_name, p.first_party, p.selected, p.score,
            coalesce(p.published_at, p.discovered_at) AS at
     FROM facts f JOIN fact_articles fa ON fa.fact_id = f.id JOIN publications p ON p.article_id = fa.article_id
     JOIN sources s ON s.id = p.source_id
@@ -216,7 +185,7 @@ export async function computeHotRanking(at = new Date()): Promise<{ id: number; 
   const reportsByStory = group(reportRows);
   const participantsByStory = group(participantRows);
 
-  const candidates: RankedHotCandidate[] = [];
+  const candidates: HotEntry[] = [];
   for (const r of rows) {
     const reports = reportsByStory.get(Number(r.story_id)) ?? [];
     if (reports.length === 0) continue;
@@ -237,8 +206,9 @@ export async function computeHotRanking(at = new Date()): Promise<{ id: number; 
     if (surge) badges.push("surge");
     if (isNew) badges.push("new");
     if (!surge && pct !== null && pct > 0.15) badges.push("rising");
-    const sourceNames = [...new Set(reporting.map((x) => x.name))].slice(0, 8);
-    const entry: HotEntry = {
+    // An older paper people discuss now has no report in the window: its own source stands for it.
+    const sourceNames = reporting.length ? [...new Set(reporting.map((x) => x.name))].slice(0, 8) : [rep.source_name];
+    candidates.push({
       rank: 0,
       storyId: r.story_id,
       storyPublicId: r.public_id,
@@ -248,7 +218,7 @@ export async function computeHotRanking(at = new Date()): Promise<{ id: number; 
       trendPct: pct === null ? null : Math.round(pct * 1000) / 10,
       badges,
       participantCount: Number(r.participants),
-      sourceCount: Number(r.editorial_participants),
+      sourceCount: Math.max(Number(r.editorial_participants), 1),
       signalCount: Number(r.signal_participants),
       reportCount: reports.length,
       sourceNames,
@@ -261,24 +231,13 @@ export async function computeHotRanking(at = new Date()): Promise<{ id: number; 
       participants: participants
         .sort((x, y) => Number(y.kind === "editorial") - Number(x.kind === "editorial") || tierRank(x.tier) - tierRank(y.tier) || y.at.getTime() - x.at.getTime())
         .slice(0, 40).map(({ name, kind, tier }) => ({ name, kind, tier })),
-    };
-    const tracks = new Set<TrackKey>();
-    for (const report of reports) if (report.category && isCategoryKey(report.category)) tracks.add(CATEGORY_TRACK[report.category]);
-    candidates.push({ entry, tracks });
+    });
   }
-  // One rule for every list (decision 8 of the tracks handoff): heat, which already carries the story's best score.
-  const academic = rankByHeat(candidates.filter((c) => c.tracks.has("academic"))).map((c, i) => ({ ...c, entry: { ...c.entry, rankInTrack: i + 1 } }));
-  const industry = rankByHeat(candidates.filter((c) => c.tracks.has("industry"))).map((c, i) => ({ ...c, entry: { ...c.entry, rankInTrack: i + 1 } }));
-  const combined = combinedSelection(academic, industry, candidates);
-  const entries: HotEntry[] = [
-    ...academic.map((c, i) => ({ ...c.entry, track: "academic" as const, rank: i + 1, rankInTrack: i + 1 })),
-    ...industry.map((c, i) => ({ ...c.entry, track: "industry" as const, rank: i + 1, rankInTrack: i + 1 })),
-    ...combined.map((c, i) => ({ ...c.entry, track: "combined" as const, rank: i + 1, rankInTrack: i + 1 })),
-  ];
+  const entries = rankByHeat(candidates).map((e, i) => ({ ...e, rank: i + 1 }));
   const [row] = await sql<{ id: number }[]>`
     INSERT INTO hot_rankings (computed_at, rule_version, entries, evidence, published)
     VALUES (${at}, ${HOT_RULE_VERSION}, ${sql.json(entries as never)},
-            ${sql.json({ windowHours: WINDOW_HOURS, halfLifeHours: HALF_LIFE_HOURS, minParticipants: MIN_PARTICIPANTS, singleSourceIfSelected: HOT.singleSourceIfSelected, candidates: rows.length, tracks: { academic: academic.length, industry: industry.length, combined: combined.length } } as never)}, true)
+            ${sql.json({ windowHours: WINDOW_HOURS, halfLifeHours: HALF_LIFE_HOURS, minParticipants: MIN_PARTICIPANTS, singleSourceIfSelected: HOT.singleSourceIfSelected, candidates: rows.length } as never)}, true)
     RETURNING id`;
   // Keep a bounded history of rankings.
   await sql`DELETE FROM hot_rankings WHERE computed_at < now() - interval '30 days'`;

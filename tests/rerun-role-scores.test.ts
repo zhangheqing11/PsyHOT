@@ -22,8 +22,8 @@ const DISCOVERED_AT = new Date(Date.now() - 60_000);
 const switches = FEATURES as unknown as { industryRoleScoring: boolean };
 const was = switches.industryRoleScoring;
 before(async () => {
-  await sql`INSERT INTO sources (id, name, kind, tier, track, participation_mode, next_fetch_at)
-    VALUES (${SOURCE}, 'Role rerun test', 'rss', 'T1', 'industry', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, track, participation_mode, next_fetch_at)
+    VALUES (${SOURCE}, 'Role rerun test', 'rss', 'literature', 'T1', 'industry', 'editorial', '2100-01-01')`;
 });
 after(async () => { switches.industryRoleScoring = was; await stopBoss(); await closeDb(); });
 
@@ -93,7 +93,7 @@ test("dry-run selects only missing or outdated prompt versions, regardless of re
 });
 
 
-test("apply reruns the configured engine, stores model/receipt and republishes selected roles", async () => {
+test("apply reruns the configured engine, stores model/receipt and selects nothing", async () => {
   switches.industryRoleScoring = true;
   config.allowPrivateNetworkFetch = true;
   const local = await stub((_hit, req) => {
@@ -119,7 +119,8 @@ test("apply reruns the configured engine, stores model/receipt and republishes s
       FROM analyses an JOIN publications p ON p.analysis_id=an.id
       JOIN receipts r ON r.id=ANY(an.receipt_ids) AND r.purpose='score_roles' WHERE an.article_id=${id}`;
     assert.ok(row, "the intended candidate was rerun");
-    assert.deepEqual(row.selected_roles, [...ROLE_KEYS]);
+    assert.deepEqual(row.output.roleScoring.selectedRoles, [...ROLE_KEYS]);
+    assert.deepEqual(row.selected_roles, [], "judged, but its category is retired: not selected");
     assert.equal(row.status, "completed");
     assert.equal(row.output.roleScoring.promptVersion, PROMPT_VERSIONS.roles);
     assert.equal(row.output.roleScoring.model, SELECTION.industryRoles.engine === "jev" ? "jev-1.14.0" : "default-think");

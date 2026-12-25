@@ -36,7 +36,7 @@ const set = await sql<{ id: string }[]>`
   WITH latest AS (
     SELECT DISTINCT ON (article_id) article_id, category, prompt_version FROM analyses ORDER BY article_id, input_revision DESC, id DESC)
   SELECT a.id FROM articles a JOIN sources s ON s.id = a.source_id LEFT JOIN latest l ON l.article_id = a.id
-  WHERE s.participation_mode = 'editorial' AND a.discovered_at > now() - make_interval(days => ${Number(values.days)})
+  WHERE s.participation_mode = 'editorial' AND s.content_role <> 'coverage' AND a.discovered_at > now() - make_interval(days => ${Number(values.days)})
     AND l.category = ANY(${categories}::text[])
     AND l.prompt_version IS DISTINCT FROM ${ANALYZE_PROMPT_VERSION}
     ${values.ids ? sql`AND a.id = ANY(${values.ids.split(",").map((id) => id.trim()).filter(Boolean)}::text[])` : sql``}

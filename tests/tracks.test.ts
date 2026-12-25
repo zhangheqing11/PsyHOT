@@ -1,6 +1,6 @@
-// Academic and industry tracks, first batch (docs/plans/handoff-academic-industry-tracks.md): the
-// industry categories showed as one 行业 until the switch was turned on; a source's track keeps its items'
-// categories on its side; the industry's own promotions are listed in the full feed only.
+// Source tracks (docs/plans/handoff-academic-industry-tracks.md): a source's track keeps its items'
+// categories on its side. The site is one research list again: the industry categories are retired, so
+// what lands there is judged and stored but listed nowhere; an institution's own promotion is never selected.
 import { stub } from "./setup.ts";
 import { withRoleScoring } from "./feature-flags.ts";
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ import { itemFeed } from "@aihot/backend/publication/feeds";
 import { stopBoss } from "@aihot/backend/jobs/queue";
 import { FEATURES } from "@aihot/industry/features";
 import { SELECTION } from "@aihot/industry/selection";
-import { CATEGORY_LABELS, CATEGORY_NAMES, categoryMembers, PUBLIC_API_CATEGORY_KEYS, toPublicApiCategory } from "@aihot/contracts/taxonomy";
+import { CATEGORY_LABELS, categoryMembers, isRetiredCategory, PUBLIC_API_CATEGORY_KEYS, toPublicApiCategory } from "@aihot/contracts/taxonomy";
 import { PRACTITIONER_ROLES, IMPACT_TYPES } from "@aihot/industry/taxonomy";
 import { completeRoleSample, labelCandidates, queueForLabel, listLabels, type LabelCandidate } from "@aihot/backend/admin/labels";
 import { contentChain } from "@aihot/backend/admin/content";
@@ -66,10 +66,10 @@ for (const env of ["DASHSCOPE_API_KEY", "ZHIPU_API_KEY", "DEEPSEEK_API_KEY", "LL
 process.env.LLM_MODEL = "stub";
 
 before(async () => {
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, track, region, next_fetch_at) VALUES
-    (${ACADEMIC}, 'Test journal', 'rss', 'T1', 'editorial', 'academic', 'international', '2100-01-01'),
-    (${INDUSTRY}, 'Test regulator', 'rss', 'T1', 'editorial', 'industry', 'domestic', '2100-01-01'),
-    (${MIXED}, 'Test news', 'rss', 'T1', 'editorial', 'mixed', 'international', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, track, region, next_fetch_at) VALUES
+    (${ACADEMIC}, 'Test journal', 'rss', 'literature', 'T1', 'editorial', 'academic', 'international', '2100-01-01'),
+    (${INDUSTRY}, 'Test regulator', 'rss', 'literature', 'T1', 'editorial', 'industry', 'domestic', '2100-01-01'),
+    (${MIXED}, 'Test news', 'rss', 'literature', 'T1', 'editorial', 'mixed', 'international', '2100-01-01')`;
 });
 after(async () => {
   await provider.close();
@@ -87,18 +87,20 @@ const publication = async (id: string) =>
   (await sql<{ category: string | null; selected: boolean; eligible: boolean; promotion: boolean; reason: string | null; fact_id: number | null }[]>`
     SELECT category, selected, eligible, promotion, reason, fact_id FROM publications WHERE article_id = ${id}`)[0]!;
 
-test("with the switch on, every industry category shows, filters and exports as itself", () => {
-  assert.equal(FEATURES.tracks, true);
-  assert.deepEqual([...PUBLIC_API_CATEGORY_KEYS], ["research", "review", "clinical", "industry", "method", "opinion", "policy", "profession", "digital"]);
-  assert.deepEqual(categoryMembers("industry"), ["industry"]);
-  assert.deepEqual(categoryMembers("research"), ["research"]);
-  for (const k of ["policy", "profession", "industry", "digital"] as const) {
-    assert.equal(CATEGORY_LABELS[k], CATEGORY_NAMES[k]);
+test("the research categories are the ones readers can pick; the industry's are kept for reading old data", () => {
+  assert.equal(FEATURES.tracks, false);
+  assert.deepEqual([...PUBLIC_API_CATEGORY_KEYS], ["research", "review", "clinical", "method", "opinion", "research_policy"]);
+  assert.equal(CATEGORY_LABELS.research_policy, "科研政策与出版");
+  for (const k of ["industry", "policy", "profession", "digital"] as const) {
+    assert.equal(isRetiredCategory(k), true);
+    assert.equal(CATEGORY_LABELS[k], "行业");
+    assert.equal(toPublicApiCategory(k), "industry");
+  }
+  for (const k of PUBLIC_API_CATEGORY_KEYS) {
+    assert.equal(isRetiredCategory(k), false);
+    assert.deepEqual(categoryMembers(k), [k]);
     assert.equal(toPublicApiCategory(k), k);
   }
-  assert.equal(CATEGORY_NAMES.industry, "机构与市场");
-  assert.equal(CATEGORY_NAMES.policy, "政策监管");
-  assert.equal(toPublicApiCategory("opinion"), "opinion");
   assert.equal(toPublicApiCategory("nonsense"), null);
 });
 
@@ -107,6 +109,7 @@ test("a one-track source's items stay on its side; a mixed source's take any cat
   assert.equal(categoryForSource("research", "academic"), "research");
   assert.equal(categoryForSource("research", "industry"), "industry");
   assert.equal(categoryForSource("digital", "industry"), "digital");
+  assert.equal(categoryForSource("research_policy", "academic"), "research_policy");
   assert.equal(categoryForSource("policy", "mixed"), "policy");
   assert.equal(categoryForSource(null, "academic"), null);
 });
@@ -142,28 +145,25 @@ test("the structure step reads the source's track, and the category it picks is 
   assert.ok(!Object.hasOwn(academicOutput!.output, "roles"));
   assert.equal(await category(regulator), "industry");
   assert.equal(await category(news), "policy");
-  // Stored, shown and filtered as itself now that the switch is on.
-  await publishArticle(journal);
-  await publishArticle(regulator);
-  await publishArticle(news);
-  assert.equal((await publication(news)).category, "policy");
+  // The paper is listed; the two industry items are stored with their judgement and listed nowhere.
+  for (const id of [journal, regulator, news]) await publishArticle(id);
+  assert.deepEqual([await publication(journal), await publication(regulator), await publication(news)].map((p) => [p.category, p.eligible, p.selected]),
+    [["opinion", true, true], ["industry", false, false], ["policy", false, false]]);
   // Selected (two scores of 90), so it is listed once its release gate opens.
   const now = new Date(Date.now() + 3600_000);
-  const pool = await loadPool({ channel: "all", category: "policy", tag: null, now });
-  assert.ok(pool.items.some((i) => i.id === news && i.category === "policy"));
-  const institutions = await loadPool({ channel: "all", category: "industry", tag: null, now });
-  assert.ok(!institutions.items.some((i) => i.id === news), "机构与市场 no longer stands for the whole industry track");
-  const domesticIndustry = await loadPool({ channel: "all", category: null, track: "industry", region: "domestic", tag: null, now });
-  assert.ok(domesticIndustry.items.some((i) => i.id === regulator));
-  assert.ok(!domesticIndustry.items.some((i) => i.id === news), "international mixed source is excluded from domestic industry");
-  const internationalAcademic = await loadPool({ channel: "all", category: null, track: "academic", region: "international", tag: null, now });
-  assert.ok(internationalAcademic.items.some((i) => i.id === journal));
-  assert.ok(!internationalAcademic.items.some((i) => i.id === regulator));
-  const categoryWins = await loadPool({ channel: "all", category: "industry", track: "academic", tag: null, now });
-  assert.ok(categoryWins.items.some((i) => i.id === regulator), "category takes precedence over a conflicting track");
+  const all = await loadPool({ channel: "all", category: null, tag: null, now });
+  assert.ok(all.items.some((i) => i.id === journal) && !all.items.some((i) => i.id === regulator || i.id === news));
+  for (const category of ["policy", "industry"] as const) {
+    const retired = await loadPool({ channel: "all", category, tag: null, now });
+    assert.ok(!retired.items.some((i) => i.id === regulator || i.id === news), category);
+  }
+  const international = await loadPool({ channel: "all", category: null, region: "international", tag: null, now });
+  assert.ok(international.items.some((i) => i.id === journal));
+  const domestic = await loadPool({ channel: "all", category: null, region: "domestic", tag: null, now });
+  assert.ok(!domestic.items.some((i) => i.id === journal));
 }));
 
-test("a promotion: scored but never selected, written the cheap way, in the full feed only", async () => {
+test("a promotion: scored but never selected, written the cheap way, and in no list", async () => {
   const id = await article(MIXED, "PROMO");
   const result = await analyzeArticle(id);
   assert.equal(result?.output?.promotion, true);
@@ -182,20 +182,20 @@ test("a promotion: scored but never selected, written the cheap way, in the full
 
   await groupArticle(id);
   const p = await publication(id);
-  assert.deepEqual({ eligible: p.eligible, selected: p.selected, promotion: p.promotion, fact: p.fact_id }, { eligible: true, selected: false, promotion: true, fact: null });
+  assert.deepEqual({ eligible: p.eligible, selected: p.selected, promotion: p.promotion, fact: p.fact_id }, { eligible: false, selected: false, promotion: true, fact: null });
 
-  // The site's full feed lists it with its mark; the outside exits leave it out.
+  // An institution's promotion is filed under a retired category: no exit lists it.
   const pool = await loadPool({ channel: "all", category: null, tag: null });
-  assert.equal(pool.items.find((i) => i.id === id)?.promotion, true);
+  assert.ok(!pool.items.some((i) => i.id === id), "site");
   const v1 = await v1Items({ mode: "all", window: "24h", by: "timeline", category: null, q: null, limit: 100, cursor: null });
   assert.ok(!v1.items.some((i) => i.id === id), "v1 / MCP / Agent");
   assert.ok(!(await itemFeed("all", null)).includes(id), "RSS");
 
-  // An override of `selected` does not select it; taking back the promotion mark does.
+  // An override of `selected` does not select it; with the promotion mark taken back and a research category given, it is.
   const version = (await sql<{ version: number }[]>`SELECT version FROM editorial_overrides WHERE article_id = ${id}`)[0]?.version ?? 0;
   await overrideFields(id, { fields: { selected: true }, reason: "测试", version }, "test");
   assert.equal((await publication(id)).selected, false);
-  await overrideFields(id, { fields: { promotion: false }, reason: "测试", version: version + 1 }, "test");
+  await overrideFields(id, { fields: { promotion: false, category: "clinical" }, reason: "测试", version: version + 1 }, "test");
   const back = await publication(id);
   assert.equal(back.promotion, false);
   assert.equal(back.selected, true);

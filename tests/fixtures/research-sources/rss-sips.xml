@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	><channel><title>SIPS</title>
+<item>
+		<title>PsyArXiv has a new home!</title>
+		<link>https://improvingpsych.org/2026/12/04/psyarxiv-has-a-new-home/</link>
+		<dc:creator><![CDATA[Improving Psych]]></dc:creator>
+		<pubDate>Fri, 04 Dec 2026 12:00:00 +0000</pubDate>
+				<category><![CDATA[General]]></category>
+		<guid isPermaLink="false">https://improvingpsych.org/?p=2068</guid>
+					<description>Summary removed from this fixture.</description>
+		<post-id xmlns="com-wordpress:feed-additions:1">2068</post-id>	</item>
+<item>
+		<title>SIPS 2026 Awards Announced!</title>
+		<link>https://improvingpsych.org/2026/07/21/sips-2026-awards-announced/</link>
+		<dc:creator><![CDATA[Priya Silverstein]]></dc:creator>
+		<pubDate>Tue, 21 Jul 2026 12:54:19 +0000</pubDate>
+				<category><![CDATA[General]]></category>
+		<guid isPermaLink="false">https://improvingpsych.org/?p=1964</guid>
+					<description>Summary removed from this fixture.</description>
+		<post-id xmlns="com-wordpress:feed-additions:1">1964</post-id>	</item>
+</channel></rss>

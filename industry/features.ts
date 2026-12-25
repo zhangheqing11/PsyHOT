@@ -15,16 +15,16 @@ export const FEATURES = {
    * 学界 / 业界视角开关（docs/plans/tracks-academic-industry.md）。关着时网站和对外出口看起来和以前一样：
    * 四个业界类别在筛选栏、角标、RSS、API 和 MCP 里合并成原来的“行业”（key 仍是 industry）。
    */
-  tracks: true,
+  tracks: false,
   /**
    * 业界按五类从业者角色浏览：打开后网页的业界视角用“全部 + 五个角色”（?role=）代替四个业界类别，卡片角标显示影响类型，
    * 站内接口、公开 API 和 MCP 的条目多出 roles、impact 两个字段，各出口都接受 role 参数。关着时网站和所有对外出口
    * 与没有这个功能时完全一样（role 参数当作未知参数）。角色和影响类型来自结构理解，打开前要先有足够的标注。
    */
-  industryRoles: true,
+  industryRoles: false,
   /**
    * 业界精选按五个角色各自的分数和门槛决定，并启用热点通道；业界卡片不显示 AI 评分。
    * 默认关闭，关着时网站和所有对外出口与现在一样。
    */
-  industryRoleScoring: true,
+  industryRoleScoring: false,
 } as const;

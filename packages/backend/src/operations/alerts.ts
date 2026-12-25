@@ -258,7 +258,7 @@ async function paidSourceFindings(now: number): Promise<Finding[]> {
 
 const MODEL_STOPS = "用到这家模型的步骤停了（看后台“模型与评测”），新内容可能进不了精选";
 const PROVIDERS: Record<string, { name: string; stops: string; where: string }> = {
-  typesafe: { name: "TypeSafe Jev", stops: "业界角色评分暂停，新条目暂时无法完成分析", where: "console.typesafe.ai" },
+  typesafe: { name: "TypeSafe Jev", stops: "角色评分暂停，开着角色评分时新条目无法完成分析", where: "console.typesafe.ai" },
   llm: { name: "默认模型服务", stops: "新文章的精选、摘要、归组和日报停了", where: "模型服务商的控制台" },
   zhipu: { name: "智谱", stops: MODEL_STOPS, where: "智谱开放平台" },
   dashscope: { name: "阿里云百炼", stops: MODEL_STOPS, where: "阿里云百炼控制台" },
@@ -271,6 +271,7 @@ const PROVIDERS: Record<string, { name: string; stops: string; where: string }> 
   "everyinfra:xiaohongshu": { name: "EveryInfra 小红书", stops: "小红书新笔记收不到", where: "EveryInfra 控制台" },
   "everyinfra:wechat_oa": { name: "EveryInfra 公众号", stops: "公众号新文章收不到", where: "EveryInfra 控制台" },
   "everyinfra:twitter": { name: "EveryInfra X 检索", stops: "X 主题检索的新帖收不到", where: "EveryInfra 控制台" },
+  "everyinfra:metrics": { name: "EveryInfra 公众号互动数", stops: "同一论文下的解读只按时间排序", where: "EveryInfra 控制台" },
   "everyinfra:discovery": { name: "EveryInfra 公众号查找", stops: "公众号候选发现和账号查找暂停", where: "EveryInfra 控制台" },
 };
 export const providerName = (service: string) => PROVIDERS[service]?.name ?? service;
@@ -301,6 +302,11 @@ async function providerFindings(): Promise<Finding[]> {
     JOIN receipt_attempts a ON (a.service = b.service OR a.pool = b.service) AND a.origin = 'live' AND a.started_at > now() - interval '1 day'
     WHERE b.per_day > 0 GROUP BY 1, 2 HAVING count(a.id) >= b.per_day`;
   for (const c of capped) {
+    // A tight limit by design: articles come a day later, none is lost.
+    if (c.service === "everyinfra:wechat_oa") {
+      out.push({ key: `budget.day.${c.service}`, level: "digest", title: "公众号今天的抓取额度用完了，其余文章明天补抓", detail: `24 小时内 ${c.used} 次，上限 ${c.per_day}（budgets 表）；接口故障时的失败重试也占次数` });
+      continue;
+    }
     out.push({
       key: `budget.day.${c.service}`,
       level: "today",

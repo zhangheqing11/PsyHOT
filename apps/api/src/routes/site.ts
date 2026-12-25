@@ -72,7 +72,8 @@ export async function parseFilters(q: Record<string, string>): Promise<FilterPar
   if (!isChannelKey(channel)) throw new BadRequest("invalid channel");
   const category = q.category ?? null;
   if (category !== null && !isCategoryKey(category)) throw new BadRequest("invalid category");
-  const track = q.track?.trim() || null;
+  // Until FEATURES.tracks is on, track is an unknown parameter and ignored like any other.
+  const track = FEATURES.tracks ? q.track?.trim() || null : null;
   if (track !== null && !isTrackKey(track)) throw new BadRequest("invalid track");
   const region = q.region?.trim() || null;
   if (region !== null && !isRegionKey(region)) throw new BadRequest("invalid region");
@@ -207,9 +208,9 @@ export function registerSite(app: FastifyInstance) {
   registerFeedback(app);
 
 
-  /** The optional `track` query parameter. */
+  /** The optional `track` query parameter; ignored until FEATURES.tracks is on. */
   const trackOf = (req: FastifyRequest): TrackKey | null => {
-    const track = looseQuery(req).track?.trim() || null;
+    const track = FEATURES.tracks ? looseQuery(req).track?.trim() || null : null;
     if (track !== null && !isTrackKey(track)) throw new BadRequest("invalid track");
     return track;
   };

@@ -7,6 +7,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { closeDb, sql } from "@aihot/backend/db";
 import { TOPIC_TAGS } from "@aihot/industry/taxonomy";
+import { FEATURES } from "@aihot/industry/features";
 import { SELECTION } from "@aihot/industry/selection";
 import { upsertMaterial } from "@aihot/backend/content/materials";
 import { listTopics, listTopicSummaries, loadTopicPage, loadTopicTags, resolveTopicAlias, seedTopics, topicPageCounts } from "@aihot/backend/publication/topics";
@@ -35,12 +36,18 @@ before(async () => {
       VALUES (${id}, ${`主题测试来源 ${n}`}, 'rss', 'T1', ${n === 0 ? "domestic" : "international"}, '2200-01-01')`;
   }
 });
+const clearPsyBrain = async () => {
+  await sql`DELETE FROM psybrain_papers`;
+  await sql`UPDATE psybrain_sync SET cursor = NULL, since = NULL, settled_through = NULL, synced_at = NULL, retry_at = NULL`;
+};
 beforeEach(async () => {
+  await clearPsyBrain();
   await sql`DELETE FROM articles WHERE source_id = ANY(${SOURCES}::text[])`;
   await sql`DELETE FROM stories WHERE title = ${`topics-${T}`}`;
   await seedTopics();
 });
 after(async () => {
+  await clearPsyBrain();
   await sql`DELETE FROM articles WHERE source_id = ANY(${SOURCES}::text[])`;
   await sql`DELETE FROM stories WHERE title = ${`topics-${T}`}`;
   await sql`DELETE FROM sources WHERE id = ANY(${SOURCES}::text[])`;
@@ -405,7 +412,22 @@ test("directory counts, latest titles and sitemap pages agree with topic lists f
   }
 });
 
-test("site topics API validates tracks, varies etags and forwards subtag filters", async () => {
+test("site topics API ignores tracks while the views are off", async () => {
+  await item({ selected: true, category: "policy" });
+  await seedTopics();
+  const all = await app.inject("/api/site/topics");
+  for (const track of ["academic", "invalid"]) {
+    const response = await app.inject(`/api/site/topics?track=${track}`);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body, all.body);
+  }
+});
+
+test("site topics API validates tracks, varies etags and forwards subtag filters", async (t) => {
+  const switches = FEATURES as { tracks: boolean };
+  const before = switches.tracks;
+  switches.tracks = true;
+  t.after(() => { switches.tracks = before; });
   await item({ selected: true });
   await item({ selected: true, category: "policy" });
   const pick = await item({ scores: [80] });
@@ -427,4 +449,125 @@ test("site topics API validates tracks, varies etags and forwards subtag filters
   assert.equal(page.json().topic.hasPicks, true);
   assert.equal(Object.hasOwn(page.json(), "worth"), false);
   assert.doesNotMatch(page.body, /"(?:dims|dimsSum|scores|scoringPath|why|event|contentType)"/);
+});
+
+/** PsyBrain's row of an article, and a sync that covers the days from `since` days before NOW. */
+async function psyBrain(articleId: string, options: { score?: number; picked?: boolean; selected?: boolean } = {}) {
+  const id = `topicstest${articleId}`.toLowerCase().replace(/[^a-z0-9]/g, "").padEnd(25, "0").slice(0, 32);
+  const url = `https://psybrain.com.cn/items/${id}`;
+  await sql`INSERT INTO psybrain_papers (id, url, score, selected, picked, category, discovered_at, article_id)
+    VALUES (${id}, ${url}, ${options.score ?? 70}, ${options.selected ?? true}, ${options.picked ?? true}, 'journal', ${NOW}, ${articleId})`;
+  return { score: options.score ?? 70, url };
+}
+const connect = (sinceDaysAgo: number, syncedAt = NOW) => sql`UPDATE psybrain_sync SET synced_at = ${syncedAt}, since = ${new Date(NOW.getTime() - sinceDaysAgo * DAY)}`;
+const localPick = { scores: [floor("cognition-neuro")], tags: ["认知"] };
+
+test("the neuroscience topic lists the global selection and PsyBrain's picks, whatever the picks' own tags", async () => {
+  await connect(10);
+  const selected = await item({ selected: true, tags: ["认知"] });
+  const pick = await item({ tags: ["抑郁"], category: "clinical" });
+  const both = await item({ selected: true, tags: ["决策"] });
+  const notPicked = await item({ tags: ["认知"] });
+  const withdrawnThere = await item({ tags: ["认知"] });
+  const hidden = [await item({ visibility: "withdrawn" }), await item({ eligible: false }), await item({ promotion: true }), await item({ selected: true, visibleAfter: new Date(NOW.getTime() + DAY) })];
+  const ref = await psyBrain(pick, { score: 66.5 });
+  await psyBrain(both, { score: 80 });
+  await psyBrain(notPicked, { picked: false, score: 90 });
+  await psyBrain(withdrawnThere, { selected: false });
+  for (const id of hidden) await psyBrain(id);
+  const page = (await loadTopicPage("cognition-neuro", 1, {}, NOW))!;
+  const ours = page.items.filter((it) => [selected, pick, both, notPicked, withdrawnThere, ...hidden].includes(it.id)).map((it) => it.id);
+  assert.deepEqual(ours, [both, pick, selected], "each once, PsyBrain's score first within the day");
+  assert.deepEqual(page.fieldPickIds.filter((id) => ours.includes(id)), [pick]);
+  assert.deepEqual(page.items.find((it) => it.id === pick)!.psybrain, ref);
+  assert.equal(Object.hasOwn(page.items.find((it) => it.id === selected)!, "psybrain"), false);
+  assert.equal(page.items.find((it) => it.id === pick)!.score, null, "PsyHOT's own score stays its own");
+  assert.deepEqual(page.psybrain, { url: "https://psybrain.com.cn", syncedAt: NOW.toISOString() });
+});
+
+test("a globally selected paper shows PsyBrain's score without being one of its picks", async () => {
+  await connect(10);
+  const id = await item({ selected: true, tags: ["认知"] });
+  const ref = await psyBrain(id, { picked: false, score: 55 });
+  const page = (await loadTopicPage("cognition-neuro", 1, {}, NOW))!;
+  assert.deepEqual(page.items.find((it) => it.id === id)!.psybrain, ref);
+  assert.ok(!page.fieldPickIds.includes(id));
+});
+
+test("the neuroscience topic orders by Beijing day, then PsyBrain's score, then time, across pages", async () => {
+  await connect(40);
+  // NOW is noon UTC, 20:00 in Beijing: 0.2 days later is the next Beijing day.
+  const tomorrow = await item({ selected: true, tags: ["认知"], age: -0.2 });
+  const ids: Array<{ id: string; score: number | null }> = [];
+  for (let n = 0; n < 24; n++) {
+    const score = n % 3 === 0 ? null : 65 + n;
+    const id = await item({ selected: true, tags: ["认知"], age: n / 100 });
+    if (score) await psyBrain(id, { score });
+    ids.push({ id, score });
+  }
+  const yesterday = await item({ tags: ["社会"], age: 1 });
+  await psyBrain(yesterday, { score: 100 });
+  const expected = [tomorrow, ...ids.filter((x) => x.score).sort((a, b) => b.score! - a.score!).map((x) => x.id), ...ids.filter((x) => !x.score).map((x) => x.id), yesterday];
+  const pages = [(await loadTopicPage("cognition-neuro", 1, {}, NOW))!, (await loadTopicPage("cognition-neuro", 2, {}, NOW))!];
+  assert.deepEqual(pages.flatMap((p) => p.items.map((it) => it.id)).slice(0, expected.length), expected);
+});
+
+test("local picks of the neuroscience topic stop at PsyBrain's first day and return when it goes stale", async () => {
+  const before = await item({ ...localPick, age: 12 }), during = await item({ ...localPick, age: 2 });
+  const listed = async () => {
+    const page = (await loadTopicPage("cognition-neuro", 1, {}, NOW))!;
+    return [before, during].filter((id) => page.items.some((it) => it.id === id));
+  };
+  assert.deepEqual(await listed(), [before, during], "never connected");
+  await connect(10, new Date(NOW.getTime() - 71 * 3600_000));
+  assert.deepEqual(await listed(), [before]);
+  await connect(10, new Date(NOW.getTime() - 73 * 3600_000));
+  assert.deepEqual(await listed(), [before, during]);
+});
+
+test("PsyBrain changes nothing on the other topics", async () => {
+  await connect(10);
+  const pick = await item({ tags: ["抑郁"], scores: [80], age: 0.1 });
+  const plain = await item({ tags: ["抑郁"], selected: true });
+  const low = await item({ tags: ["抑郁"] });
+  await psyBrain(pick, { score: 99 });
+  await psyBrain(low, { score: 98 });
+  const page = (await loadTopicPage("mood-trauma", 1, {}, NOW))!;
+  assert.deepEqual(page.items.slice(0, 2).map((it) => it.id), [plain, pick]);
+  assert.ok(!page.items.some((it) => it.id === low));
+  assert.ok(page.items.every((it) => !Object.hasOwn(it, "psybrain")));
+  assert.equal(page.psybrain, null);
+  const response = await app.inject("/api/site/topics/cognition-neuro");
+  assert.equal(response.json().psybrain.url, "https://psybrain.com.cn");
+});
+
+test("totals, subtags, directory counts and latest titles of the neuroscience topic agree with its pages", async () => {
+  // The directory counts run on the real clock.
+  await connect(400, new Date());
+  const before = (await loadTopicPage("cognition-neuro", 1))!.topic;
+  const untagged = await item({ tags: ["抑郁"] });
+  const tagged = await item({ tags: ["决策"], age: 0.05 });
+  const industry = await item({ selected: true, tags: ["认知"], category: "policy", age: 0.1 });
+  await item({ ...localPick });
+  await psyBrain(untagged, { score: 70 });
+  await psyBrain(tagged, { score: 80 });
+  await seedTopics();
+  const page = (await loadTopicPage("cognition-neuro", 1))!;
+  assert.equal(page.topic.total - before.total, 3);
+  assert.equal(page.topic.allTotal, page.topic.total);
+  const more = (label: string) => page.topic.subtags.find((s) => s.tag === label)!.total - before.subtags.find((s) => s.tag === label)!.total;
+  assert.deepEqual([more("认知"), more("决策"), more("进化")], [1, 1, 0]);
+  const decision = (await loadTopicPage("cognition-neuro", 1, { tag: "决策" }))!;
+  assert.equal(decision.topic.total, page.topic.subtags.find((s) => s.tag === "决策")!.total);
+  assert.ok(decision.items.some((it) => it.id === tagged) && !decision.items.some((it) => it.id === untagged));
+  for (const track of [null, "academic", "industry"] as const) {
+    const summary = (await listTopicSummaries(track)).find((t) => t.slug === "cognition-neuro")!;
+    const view = (await loadTopicPage("cognition-neuro", 1, { track }))!;
+    assert.equal(summary.total, view.topic.total, String(track));
+    assert.deepEqual(summary.latestItems.map((it) => it.id), view.items.slice(0, 2).map((it) => it.id), String(track));
+    assert.equal(summary.latestAt, view.items[0]?.timelineAt ?? null, String(track));
+  }
+  assert.deepEqual(page.items.slice(0, 3).map((it) => it.id), [tagged, untagged, industry]);
+  const count = (await topicPageCounts()).find((c) => c.slug === "cognition-neuro")!;
+  assert.equal(count.pages, page.pageCount);
 });

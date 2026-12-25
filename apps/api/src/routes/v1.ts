@@ -2,7 +2,7 @@
 import { FEATURES } from "@aihot/industry/features";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { V1_CACHE_CONTROL } from "@aihot/contracts/http-policy";
-import { industryRolesOn, isRegionKey, isRoleKey, isTrackKey, PUBLIC_API_CATEGORY_KEYS, ROLE_KEYS, type PublicApiCategoryKey, type RoleKey } from "@aihot/contracts/taxonomy";
+import { industryRolesOn, isCategoryKey, isRegionKey, isRoleKey, isTrackKey, PUBLIC_API_CATEGORY_KEYS, ROLE_KEYS, type PublicApiCategoryKey, type RoleKey } from "@aihot/contracts/taxonomy";
 import { InvalidCursorError } from "@aihot/backend/lib/cursor";
 import { SearchBusyError } from "@aihot/backend/publication/pool";
 import { selectedChanges, selectedSnapshot, SnapshotRequiredError, v1Items } from "@aihot/backend/publication/v1";
@@ -28,6 +28,12 @@ export function enumParam<T extends string>(value: string | undefined, name: str
     throw new QueryError(allowed.length === 2 ? `${name} must be '${allowed[0]}' or '${allowed[1]}'.` : `${name} must be one of: ${allowed.join(", ")}.`);
   }
   return value as T;
+}
+
+/** A category no longer published still answers, with nothing: clients that ask for it keep working. */
+export function categoryParam(value: string | undefined): PublicApiCategoryKey | null {
+  if (value === undefined) return null;
+  return isCategoryKey(value) ? value : enumParam<PublicApiCategoryKey>(value, "category", PUBLIC_API_CATEGORY_KEYS, PUBLIC_API_CATEGORY_KEYS[0]);
 }
 
 /** The `role` query parameter exists only while FEATURES.industryRoles is on; until then it is an unknown parameter like any other. */
@@ -70,7 +76,7 @@ export function registerV1(app: FastifyInstance) {
     const mode = enumParam(q.mode, "mode", ["selected", "all"] as const, "selected");
     const window = enumParam(q.window, "window", ["24h", "7d"] as const, "7d");
     const by = enumParam(q.by, "by", ["timeline", "published"] as const, "timeline");
-    const category = q.category === undefined ? null : enumParam<PublicApiCategoryKey>(q.category, "category", PUBLIC_API_CATEGORY_KEYS, PUBLIC_API_CATEGORY_KEYS[0]);
+    const category = categoryParam(q.category);
     if (q.track !== undefined && !isTrackKey(q.track)) throw new QueryError("track must be 'academic' or 'industry'.");
     if (q.region !== undefined && !isRegionKey(q.region)) throw new QueryError("region must be 'domestic' or 'international'.");
     const role = roleParam(q.role);

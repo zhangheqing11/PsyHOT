@@ -3,7 +3,7 @@
 // the guide, which agents read without updating.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { V1_CACHE_CONTROL } from "@aihot/contracts/http-policy";
-import { isRegionKey, isTrackKey, PUBLIC_API_CATEGORY_KEYS, type PublicApiCategoryKey, type RegionKey, type TrackKey } from "@aihot/contracts/taxonomy";
+import { isRegionKey, isTrackKey, type RegionKey, type TrackKey } from "@aihot/contracts/taxonomy";
 import { isValidDate } from "@aihot/contracts/time";
 import { agentGuide, dailyAnswer, hotAnswer, latestAnswer, periodAnswer, searchAnswer, searchItems, storyAnswer, type DailyReport } from "@aihot/backend/publication/agent";
 import { v1Items } from "@aihot/backend/publication/v1";
@@ -11,7 +11,7 @@ import { resolveStory, v1HotTopics, v1Story } from "@aihot/backend/publication/s
 import { listReports, loadReport, v1Daily } from "@aihot/backend/publication/reports";
 import { SKILL_PATH, skillFile } from "@aihot/backend/publication/skill";
 import { QueryError, sendProblem, sendTextWithEtag, strictQuery } from "../http/respond.ts";
-import { enumParam, intParam, publicHandler, roleParam, roleParams } from "./v1.ts";
+import { categoryParam, enumParam, intParam, publicHandler, roleParam, roleParams } from "./v1.ts";
 
 const PERIOD_KEY = { weekly: /^\d{4}-W\d{2}$/, monthly: /^\d{4}-\d{2}$/ } as const;
 
@@ -24,7 +24,7 @@ function listParams(q: Record<string, string>) {
   if (q.region !== undefined && !isRegionKey(q.region)) throw new QueryError("region must be 'domestic' or 'international'.");
   return {
     window: enumParam(q.window, "window", ["24h", "7d"] as const, "24h"),
-    category: q.category === undefined ? null : enumParam<PublicApiCategoryKey>(q.category, "category", PUBLIC_API_CATEGORY_KEYS, PUBLIC_API_CATEGORY_KEYS[0]),
+    category: categoryParam(q.category),
     track: (q.track as TrackKey | undefined) ?? null,
     region: (q.region as RegionKey | undefined) ?? null,
     role: roleParam(q.role),

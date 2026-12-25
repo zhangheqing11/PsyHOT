@@ -31,6 +31,7 @@ import {
   batchUser, firmlyTied, lexicalSimilarity, looksLikeRoundup, pairUser, reportText, sameOccurrence, signalTarget, storyForDevelopment, verdictsByFact,
   type CandidateView, type Relation, type ReportView, type Verdict,
 } from "./relate.ts";
+import { PAPER_COVERAGE } from "../publication/paper-links.ts";
 
 export const GROUP_PROMPT_VERSION = RELATE_PROMPT_VERSION;
 /** Reports discovered this recently are candidates (keyed on discovery, so an old page found today still meets its peers). */
@@ -59,6 +60,7 @@ interface ArticleRow {
   signal_group_id: string | null;
   first_party: boolean;
   participation_mode: string;
+  content_role: string;
   regroup_pending: boolean;
   backfill: boolean;
 }
@@ -338,6 +340,31 @@ export async function recordSignal(db: Db, storyId: number, articleId: string, s
   await db`UPDATE stories SET latest_at = GREATEST(coalesce(latest_at, ${observedAt}), ${observedAt}),
               first_report_at = LEAST(coalesce(first_report_at, ${observedAt}), ${observedAt}), updated_at = now()
             WHERE id = ${storyId}`;
+}
+
+/**
+ * Coverage confirmed to be about a paper (publication/paper-links.ts) takes part in the heat of the paper's
+ * story, at the time it appeared. It founds no story and joins no fact, so a paper without a story gets
+ * its coverage once it has one. Evidence goes when the link does: the report was revised, withdrawn or
+ * found to be about something else. Returns how many rows changed.
+ */
+export async function syncPaperCoverage(): Promise<number> {
+  const linked = sql`(
+    SELECT DISTINCT f.story_id, c.report_id FROM ${PAPER_COVERAGE} c
+    JOIN fact_articles fa ON fa.article_id = c.paper_id AND fa.role IN ('primary', 'report')
+    JOIN facts f ON f.id = fa.fact_id JOIN stories st ON st.id = f.story_id AND st.merged_into IS NULL)`;
+  // Only coverage is scanned for papers; this link is what lets it count, however else it was attached.
+  const gone = await sql`
+    DELETE FROM story_signals ss USING paper_reference_scans scan
+    WHERE scan.report_id = ss.article_id AND ss.kind = 'signal'
+      AND NOT EXISTS (SELECT 1 FROM ${linked} l WHERE l.story_id = ss.story_id AND l.report_id = ss.article_id)
+    RETURNING ss.article_id`;
+  const missing = await sql<{ story_id: number; report_id: string; source_id: string; signal_group_id: string | null; at: Date }[]>`
+    SELECT l.story_id, l.report_id, a.source_id, s.signal_group_id, coalesce(a.published_at, a.discovered_at) AS at
+    FROM ${linked} l JOIN articles a ON a.id = l.report_id JOIN sources s ON s.id = a.source_id
+    WHERE NOT EXISTS (SELECT 1 FROM story_signals ss WHERE ss.story_id = l.story_id AND ss.article_id = l.report_id)`;
+  for (const m of missing) await recordSignal(sql, Number(m.story_id), m.report_id, { id: m.source_id, signal_group_id: m.signal_group_id }, "signal", m.at);
+  return gone.length + missing.length;
 }
 
 type DecisionCandidate = { id: number; score: number; relation?: Relation; confidence?: number };
@@ -651,7 +678,7 @@ export async function groupArticle(articleId: string, opts: GroupOptions = {}): 
 async function decide(articleId: string, opts: GroupOptions): Promise<GroupResult> {
   const [a] = await sql<ArticleRow[]>`
     SELECT a.id, a.title, a.url, a.published_at, a.discovered_at, a.grouped_at, a.body_text, a.x_post, a.backfill, a.duplicate_of,
-           s.id AS source_id, s.name AS source_name, s.signal_group_id, s.first_party, s.participation_mode,
+           s.id AS source_id, s.name AS source_name, s.signal_group_id, s.first_party, s.participation_mode, s.content_role,
            EXISTS (SELECT 1 FROM regroup_pending rp WHERE rp.article_id = a.id) AS regroup_pending
     FROM articles a JOIN sources s ON s.id = a.source_id WHERE a.id = ${articleId}`;
   if (!a || a.duplicate_of) return { verdict: "skipped" };
@@ -674,7 +701,7 @@ async function decide(articleId: string, opts: GroupOptions): Promise<GroupResul
     return { verdict: "historical" };
   }
 
-  if (opts.signalOnly || a.participation_mode !== "editorial") return groupSignal(a, source, observedAt);
+  if (opts.signalOnly || a.participation_mode !== "editorial" || a.content_role === "coverage") return groupSignal(a, source, observedAt);
 
   // A promotion joins no event (and leaves one it was in before it was told apart).
   const [promo] = await sql<{ judged: boolean | null; override: boolean | null }[]>`

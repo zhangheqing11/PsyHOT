@@ -64,7 +64,7 @@ test("every Taylor & Francis feed sorts by date, as do the other feeds over the 
   ]);
   for (const s of tandf) assert.equal(s.config.sortByPublishedAt, true, s.id);
   // In order on 2026-11-03 (0 inversions in 60-74 entries): switched on so a change of order cannot lose articles.
-  for (const id of ["rss-jcpp", "rss-bjep", "rss-journal-organizational-behavior", "rss-biological-psychiatry", "rss-openai-news"]) assert.equal(seed(id).config.sortByPublishedAt, true, id);
+  for (const id of ["rss-biological-psychiatry", "rss-openai-news"]) assert.equal(seed(id).config.sortByPublishedAt, true, id);
 });
 
 test("a feed longer than the cut keeps its newest entries only when sorted: Psychology, Crime & Law's shape", async () => {

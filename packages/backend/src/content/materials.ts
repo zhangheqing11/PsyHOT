@@ -5,6 +5,7 @@ import { newArticleId, sha256 } from "../lib/ids.ts";
 import { identityKeyForUrl, xhsNoteIdFromUrl } from "../lib/url.ts";
 import { collapseWhitespace } from "../lib/text.ts";
 import { journalAbstractIssue } from "./journal-abstract.ts";
+import { doiForms, paperDoiFromUrl, paperPiiFromUrl, psyarxivId, psyarxivIdentities } from "./paper-references.ts";
 
 export interface MediaItem {
   kind: "image" | "video";
@@ -47,6 +48,8 @@ export interface MaterialInput {
   discoveredAt?: Date;
   /** Explicit backfill: first import of a new source, or a report flagged as backfill. */
   backfill?: string | null;
+  /** How old material may be when found and still count as found today; STALE_ON_DISCOVERY_MS by default. */
+  staleAfterMs?: number;
   /** Keep an existing id when importing history. */
   id?: string;
 }
@@ -59,7 +62,8 @@ export interface MaterialResult {
 }
 
 // Material first discovered more than this long after its source time is archived by source time,
-// stays out of "today" and is never pushed. Must not be wider than the 72 h the v1 contract states.
+// stays out of "today" and is never pushed. Must not be wider than the 72 h the v1 contract states;
+// only papers imported by DOI count as new for longer (content/paper-import.ts).
 export const STALE_ON_DISCOVERY_MS = 48 * 3600 * 1000;
 // Source times more than an hour in the future are not trusted.
 export const FUTURE_TOLERANCE_MS = 3600 * 1000;
@@ -72,12 +76,12 @@ export interface TimelineDecision {
 }
 
 /** The one timeline rule shared by every entrance. */
-export function decideTimeline(claimed: Date | null | undefined, discoveredAt: Date, explicitBackfill?: string | null): TimelineDecision {
+export function decideTimeline(claimed: Date | null | undefined, discoveredAt: Date, explicitBackfill?: string | null, staleAfterMs = STALE_ON_DISCOVERY_MS): TimelineDecision {
   let publishedAt: Date | null = claimed && Number.isFinite(claimed.getTime()) ? claimed : null;
   if (publishedAt && publishedAt.getTime() > discoveredAt.getTime() + FUTURE_TOLERANCE_MS) publishedAt = null;
   let backfillReason: string | null = null;
   if (explicitBackfill) backfillReason = explicitBackfill;
-  else if (publishedAt && discoveredAt.getTime() - publishedAt.getTime() > STALE_ON_DISCOVERY_MS) backfillReason = "stale-on-discovery";
+  else if (publishedAt && discoveredAt.getTime() - publishedAt.getTime() > staleAfterMs) backfillReason = "stale-on-discovery";
   const backfill = backfillReason !== null;
   const timelineAt = backfill && publishedAt ? publishedAt : discoveredAt;
   return { publishedAt, timelineAt, backfill, backfillReason };
@@ -149,12 +153,42 @@ export async function upsertMaterial(m: MaterialInput, db: Db = sql): Promise<Ma
   return "begin" in db ? (db as typeof sql).begin(run) : run(db);
 }
 
+/** Serialises everything that may create the paper of this DOI, whichever way the DOI is spelled. */
+export async function lockPaperDoi(db: Db, doi: string): Promise<void> {
+  await db`SELECT pg_advisory_xact_lock(hashtextextended(${`paper-doi:${doiForms(doi).sort()[0]!}`},0))`;
+}
+
+/**
+ * A literature feed listing a paper that is already here lists that article: one imported by its DOI
+ * (content/paper-import.ts), matched by the DOI or publisher id in the address, else by the same title in
+ * the same source; or a PsyArXiv paper stored under any of its addresses or versions.
+ */
+async function paperIdentity(db: Db, m: MaterialInput): Promise<string | null> {
+  const [literature] = await db`SELECT 1 FROM sources WHERE id=${m.sourceId} AND first_party AND kind<>'mp_account' AND tags && ARRAY['期刊','预印本']::text[]`;
+  if (!literature) return null;
+  const doi = paperDoiFromUrl(m.url), pii = paperPiiFromUrl(m.url);
+  if (doi) await lockPaperDoi(db, doi);
+  if (pii) await db`SELECT pg_advisory_xact_lock(hashtextextended(${`paper-pii:${pii}`},0))`;
+  const known = await db<{ identity_key: string }[]>`SELECT DISTINCT a.identity_key FROM paper_doi_registry r
+    JOIN articles original ON original.id=r.article_id JOIN articles a ON a.id=coalesce(original.duplicate_of,original.id)
+    WHERE r.doi=ANY(${doi ? doiForms(doi) : []}::text[]) OR (${doi}::text IS NULL AND r.publisher_ids @> ARRAY[${pii}]::text[])
+      OR (${doi}::text IS NULL AND ${pii}::text IS NULL AND a.source_id=${m.sourceId} AND lower(a.title)=lower(${collapseWhitespace(m.title)})) LIMIT 2`;
+  if (known.length) return known.length === 1 ? known[0]!.identity_key : null;
+  const psyarxiv = doi ? psyarxivId(doi) : null;
+  if (!psyarxiv) return null;
+  const identities = psyarxivIdentities(psyarxiv);
+  const stored = await db<{ identity_key: string; paper: boolean }[]>`SELECT a.identity_key,s.content_role='literature' AS paper
+    FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.identity_key=ANY(${identities}::text[])`;
+  // A page kept as coverage may hold one of the addresses; it does not become the paper.
+  return stored.find((s) => s.paper)?.identity_key ?? identities.find((key) => !stored.some((s) => s.identity_key === key)) ?? m.identityKey ?? null;
+}
+
 async function upsertIn(db: Db, m: MaterialInput): Promise<MaterialResult> {
-  const identityKey = identityKeyFor(m);
+  const identityKey = await paperIdentity(db, m) ?? identityKeyFor(m);
   const discoveredAt = m.discoveredAt ?? new Date();
   const title = collapseWhitespace(m.title).slice(0, 1000) || m.url;
 
-  const t = decideTimeline(m.publishedAt, discoveredAt, m.backfill);
+  const t = decideTimeline(m.publishedAt, discoveredAt, m.backfill, m.staleAfterMs);
   const newId = m.id ?? newArticleId();
   const hash = contentHash({ title, bodyText: m.bodyText, excerpt: m.excerpt });
   const [inserted] = await db<{ id: string }[]>`

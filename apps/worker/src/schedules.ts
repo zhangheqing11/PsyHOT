@@ -5,9 +5,11 @@ import { credential } from "@aihot/backend/config";
 import { ensureQueue, recordRun } from "@aihot/backend/jobs/queue";
 import { sweepUnprocessed } from "@aihot/backend/jobs/content";
 import { enrichThinAbstracts } from "@aihot/backend/content/abstracts";
+import { backfillReferencedPapers, fetchCoverageMetrics } from "@aihot/backend/content/paper-backfill";
 import { translatePending } from "@aihot/backend/editorial/translate";
 import { translateAbstracts } from "@aihot/backend/editorial/abstract-translate";
 import { adaptIntervals, scheduleDueSources } from "@aihot/backend/sources/collect";
+import { syncPsyBrain } from "@aihot/backend/sources/psybrain";
 import { scheduleMpReconcile } from "@aihot/backend/sources/mp";
 import { refreshSourceIcons } from "@aihot/backend/sources/icons";
 import { computeHotRanking, snapshotHeat } from "@aihot/backend/events/hot";
@@ -106,6 +108,12 @@ export const SCHEDULES: Scheduled[] = [
         { name: "sources.mp-reconcile", cron: "*/15 * * * *", run: () => scheduleMpReconcile() },
         // Abstracts for journal items that have only a title, from open scholarly metadata (free).
         { name: "content.abstracts", cron: "*/20 * * * *", run: () => enrichThinAbstracts() },
+        // Papers that coverage is about, by DOI from open scholarly metadata (free).
+        { name: "content.paper-backfill", cron: "3,13,23,33,43,53 * * * *", run: () => backfillReferencedPapers() },
+        // Reads of WeChat reports on the same paper (EveryInfra, paid per report, once each).
+        { name: "content.paper-metrics", cron: "38 */3 * * *", run: () => fetchCoverageMetrics() },
+        // PsyBrain's selected papers for the neuroscience topic (its public API, free).
+        { name: "sources.psybrain", cron: "17 * * * *", run: () => syncPsyBrain() },
         // Web coverage of hot stories (DeepSeek Search, paid per call; off with WEB_STORY_LOOKUP_ENABLED=false).
         { name: "hot.web-lookup", cron: "25 */6 * * *", run: () => lookupStoryCoverage() },
         // X discussion of hot stories (EveryInfra, paid per call, at most 3 searches per run; off with X_STORY_LOOKUP_ENABLED=false).

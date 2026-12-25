@@ -1,4 +1,5 @@
 // Publication rules. Each rule is defined once here and used by every exit.
+import { isCategoryKey, isRetiredCategory } from "@aihot/contracts/taxonomy";
 
 export interface SourceFacts {
   id: string;
@@ -9,22 +10,41 @@ export interface SourceFacts {
   first_party: boolean;
   site_fulltext: boolean;
   syndicate_fulltext: boolean;
+  content_role: ContentRole;
+}
+
+export const CONTENT_ROLES = ["literature", "notice", "coverage"] as const;
+/** What a source's items may become: a paper, an official notice, or coverage of papers. */
+export type ContentRole = (typeof CONTENT_ROLES)[number];
+
+/** The categories an official notice may stand on its own in. */
+const NOTICE_CATEGORIES: readonly string[] = ["research_policy", "clinical"];
+
+/**
+ * The site's content is papers, plus research-policy and guideline notices from their issuers. Coverage
+ * (WeChat accounts, media, blogs) is shown under the paper it discusses and never stands on its own.
+ */
+export function inResearchScope(role: ContentRole, category: string | null): boolean {
+  if (role === "literature") return category === null || (isCategoryKey(category) && !isRetiredCategory(category));
+  return role === "notice" && category !== null && NOTICE_CATEGORIES.includes(category);
 }
 
 export function channelOf(sourceKind: string, hasXPost: boolean): "x" | "news" {
   return sourceKind === "x_search" || hasXPost ? "x" : "news";
 }
 
-/** Public pool (/all): editorial sources, AI relevant, with a Chinese title and summary. */
+/** Public pool (/all): in the research scope, relevant, with a Chinese title and summary. */
 export function isPoolEligible(input: {
   participationMode: string;
+  contentRole: ContentRole;
+  category: string | null;
   relevance: string | null;
   title: string | null;
   summary: string | null;
   score?: number | null;
   poolMinScore?: number;
 }): boolean {
-  return input.participationMode === "editorial" && input.relevance === "pass" && !!input.title && !!input.summary &&
+  return input.participationMode === "editorial" && inResearchScope(input.contentRole, input.category) && input.relevance === "pass" && !!input.title && !!input.summary &&
     (input.poolMinScore === undefined || (input.score != null && input.score >= input.poolMinScore));
 }
 

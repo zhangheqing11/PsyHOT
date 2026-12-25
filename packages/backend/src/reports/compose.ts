@@ -3,8 +3,8 @@
 // the industry pack (industry/prompts/report-*.md), the sections follow its categories.
 import { z } from "zod";
 import { SITE } from "@aihot/industry/site";
-import { CATEGORIES, TRACKS } from "@aihot/industry/taxonomy";
-import { TRACK_KEYS, TRACK_LABELS, type TrackKey } from "@aihot/contracts/taxonomy";
+import { CATEGORIES } from "@aihot/industry/taxonomy";
+import { isRetiredCategory } from "@aihot/contracts/taxonomy";
 import { promptText, promptVersion } from "../editorial/prompts.ts";
 import { modelFor } from "../editorial/models.ts";
 import { addDays, beijingDate, beijingMidnight, isoWeekLabel, isoWeekRange } from "@aihot/contracts/time";
@@ -15,13 +15,12 @@ import { shutdownSignal } from "../jobs/queue.ts";
 
 export const REPORT_VERSION = promptVersion("report-daily-lead", "report-period");
 
-interface SectionSpec { track: TrackKey; label: string }
-/** A report lists the academic track's sections first, then the industry track's; each in category order. */
-const SECTION_ORDER: SectionSpec[] = TRACKS.flatMap((t) => [...new Set(CATEGORIES.filter((c) => c.track === t.key).map((c) => c.section))].map((label) => ({ track: t.key, label })));
-const SECTION_OF: Record<string, SectionSpec> = Object.fromEntries(CATEGORIES.map((c) => [c.key, { track: c.track, label: c.section }]));
-/** Where an item without a category goes. */
-const DEFAULT_SECTION: SectionSpec = SECTION_OF.industry ?? SECTION_ORDER.at(-1)!;
-const sectionOf = (category: string | null): SectionSpec => SECTION_OF[category ?? ""] ?? DEFAULT_SECTION;
+const RETIRED_CATEGORIES = CATEGORIES.map((c) => c.key).filter(isRetiredCategory);
+const SECTION_OF: Record<string, string> = Object.fromEntries(CATEGORIES.filter((c) => !isRetiredCategory(c.key)).map((c) => [c.key, c.section]));
+/** A report's sections, in category order; retired categories have none. */
+const SECTION_ORDER = [...new Set(Object.values(SECTION_OF))];
+/** An item without a category is a paper the structure step could not place. */
+const sectionOf = (category: string | null) => SECTION_OF[category ?? ""] ?? SECTION_OF.research!;
 
 export interface ReportEntry {
   itemId: string;
@@ -50,6 +49,8 @@ function roleOf(kind: string, firstParty: boolean): string {
   return "媒体";
 }
 
+const LATE_RELEASE_MS = 3 * 24 * 3600 * 1000;
+
 export async function candidates(start: Date, end: Date): Promise<Candidate[]> {
   const rows = await sql.begin("isolation level read committed", async (tx) => {
     // Wait for in-flight releases and keep later ones outside this snapshot. The following SELECT
@@ -64,10 +65,12 @@ export async function candidates(start: Date, end: Date): Promise<Candidate[]> {
       FROM publications p JOIN sources s ON s.id = p.source_id
       LEFT JOIN facts f ON f.id = p.fact_id LEFT JOIN stories st ON st.id = f.story_id
       -- Attribute each item by the later of arrival and release; either range can use its index.
-      WHERE p.visibility = 'public' AND p.selected AND NOT p.backfill
+      WHERE p.visibility = 'public' AND p.selected AND NOT p.backfill AND s.content_role <> 'coverage'
+        AND (p.category IS NULL OR p.category <> ALL(${RETIRED_CATEGORIES}::text[]))
         AND (
           (p.visible_after <= p.timeline_at AND p.timeline_at >= ${start} AND p.timeline_at < ${end})
-          OR (p.visible_after > p.timeline_at AND p.visible_after >= ${start} AND p.visible_after < ${end})
+          -- A late release is news for a few days; a paper found through older coverage (paper-backfill.ts) belongs to its own day.
+          OR (p.visible_after > p.timeline_at AND p.visible_after >= ${start} AND p.visible_after < ${end} AND p.timeline_at >= ${new Date(start.getTime() - LATE_RELEASE_MS)})
         )`;
   });
   // One entry per fact: first-party first, then score.
@@ -100,44 +103,29 @@ async function recentlyCovered(kind: "daily", before: string, days = 7): Promise
   return out;
 }
 
-const LeadPartSchema = z.object({
+const LeadSchema = z.object({
   title: z.string().max(120),
   leadParagraph: z.string().max(600),
   highlights: z.array(z.union([z.number(), z.string()])).max(6).catch([]),
 });
-// One call writes both tracks' leads; a track without entries comes back null or absent.
-const LeadSchema = z.object({ academic: LeadPartSchema.nullish(), industry: LeadPartSchema.nullish() });
 
-type TrackLead = { lead: { title: string; leadParagraph: string }; highlights: string[] };
+/** Entries sent to the editor, best first. */
+const LEAD_ENTRIES = 30;
 
-/** Entries sent to the editor per track: 15 each, or more for a track when the other has fewer. */
-function leadShare(byTrack: Record<TrackKey, ReportEntry[]>): Record<TrackKey, ReportEntry[]> {
-  const other = (t: TrackKey) => TRACK_KEYS.filter((k) => k !== t).reduce((n, k) => n + Math.min(byTrack[k].length, 15), 0);
-  return Object.fromEntries(TRACK_KEYS.map((t) => [t, byTrack[t].slice(0, Math.max(15, 30 - other(t)))])) as Record<TrackKey, ReportEntry[]>;
-}
-
-async function writeLead(kind: string, key: string, byTrack: Record<TrackKey, ReportEntry[]>, model: string) {
-  const shown = leadShare(byTrack);
-  const numbered: ReportEntry[] = [];
-  const blocks = TRACK_KEYS.filter((t) => shown[t].length > 0).map((t) => {
-    const lines = shown[t].map((e) => `${numbered.push(e)}. ${e.title}｜${e.summary.slice(0, 120)}`);
-    return `【${TRACK_LABELS[t]}】\n${lines.join("\n")}`;
-  });
-  if (numbered.length === 0) return null;
+async function writeLead(key: string, entries: ReportEntry[], model: string) {
+  const numbered = entries.slice(0, LEAD_ENTRIES);
   const res = await chatJson({
-    model, purpose: "report_lead", subject: `report:${kind}:${key}`, promptVersion: REPORT_VERSION,
+    model, purpose: "report_lead", subject: `report:daily:${key}`, promptVersion: REPORT_VERSION,
     system: promptText("report-daily-lead"),
-    user: blocks.join("\n\n"), schema: LeadSchema, temperature: 0.3, maxTokens: 1200,
+    user: numbered.map((e, i) => `${i + 1}. ${e.title}｜${e.summary.slice(0, 120)}`).join("\n"),
+    schema: LeadSchema, temperature: 0.3, maxTokens: 1200,
   });
-  const leads: Partial<Record<TrackKey, TrackLead>> = {};
-  for (const t of TRACK_KEYS) {
-    const part = shown[t].length > 0 ? res.data[t] : null;
-    if (!part) continue;
-    // A part cites its own track's entries only.
-    const highlights = part.highlights.map((h) => numbered[Number(h) - 1]).filter((e): e is ReportEntry => !!e && shown[t].includes(e)).map((e) => e.itemId);
-    leads[t] = { lead: { title: part.title, leadParagraph: part.leadParagraph }, highlights };
-  }
-  return { leads, receiptId: res.receiptId };
+  const { title, leadParagraph, highlights } = res.data;
+  return {
+    lead: { title, leadParagraph },
+    highlights: [...new Set(highlights.map((h) => numbered[Number(h) - 1]?.itemId).filter((id): id is string => !!id))],
+    receiptId: res.receiptId,
+  };
 }
 
 async function saveReport(kind: "daily" | "weekly" | "monthly", key: string, start: Date, end: Date, content: Record<string, unknown>, reason: string, model: string) {
@@ -156,13 +144,12 @@ async function saveReport(kind: "daily" | "weekly" | "monthly", key: string, sta
   });
 }
 
-type Flash = { itemId: string; title: string; sourceName: string; sourceUrl: string; publishedAt: string; track: TrackKey };
+type Flash = { itemId: string; title: string; sourceName: string; sourceUrl: string; publishedAt: string };
 
 /**
- * Daily report for Beijing date D covers [D-1 08:00, D 08:00) Beijing time. Its sections are grouped by
- * track (academic first, then industry; an empty section is not shown) and one model call writes a lead
- * for each track. `lead` and `highlights` stay as the whole report's (the top track's lead, the tracks'
- * highlights alternating) for readers that do not know tracks; `tracks` holds each track's own.
+ * Daily report for Beijing date D covers [D-1 08:00, D 08:00) Beijing time: the new papers and research
+ * rules by section, with one model call for the lead. A day with nothing selected is kept as an empty
+ * issue (no model call, and the email skips it).
  */
 export async function composeDaily(date: string, reason = "scheduled"): Promise<{ key: string; entries: number }> {
   const end = new Date(beijingMidnight(date).getTime() + 8 * 3600 * 1000);
@@ -172,35 +159,24 @@ export async function composeDaily(date: string, reason = "scheduled"): Promise<
   const fresh = all.filter((c) => !covered.has(c.factKey) && !covered.has(`a:${c.itemId}`));
   const perSection = new Map<string, Candidate[]>();
   const flashes: Flash[] = [];
-  const flashesOf = (t: TrackKey) => flashes.filter((f) => f.track === t).length;
-  const sectionKey = (s: SectionSpec) => `${s.track}|${s.label}`;
   for (const c of fresh) {
-    const spec = sectionOf(c.category);
-    const list = perSection.get(sectionKey(spec)) ?? [];
+    const section = sectionOf(c.category);
+    const list = perSection.get(section) ?? [];
     if (list.length < 8) list.push(c);
-    else if (flashesOf(spec.track) < 12) flashes.push({ itemId: c.itemId, title: c.title, sourceName: c.sourceName, sourceUrl: c.sourceUrl, publishedAt: c.publishedAt, track: spec.track });
-    perSection.set(sectionKey(spec), list);
+    else if (flashes.length < 12) flashes.push({ itemId: c.itemId, title: c.title, sourceName: c.sourceName, sourceUrl: c.sourceUrl, publishedAt: c.publishedAt });
+    perSection.set(section, list);
   }
-  const sections = SECTION_ORDER.filter((s) => perSection.get(sectionKey(s))?.length).map((s) => ({
-    label: s.label,
-    track: s.track,
-    items: perSection.get(sectionKey(s))!.map(({ category: _c, factKey: _f, ...entry }) => entry),
+  const sections = SECTION_ORDER.filter((s) => perSection.get(s)?.length).map((label) => ({
+    label,
+    items: perSection.get(label)!.map(({ category: _c, factKey: _f, ...entry }) => entry),
   }));
   const ordered = sections.flatMap((s) => s.items).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  const byTrack = Object.fromEntries(TRACK_KEYS.map((t) => [t, sections.filter((s) => s.track === t).flatMap((s) => s.items).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))])) as Record<TrackKey, ReportEntry[]>;
   const model = await modelFor("report");
-  const written = ordered.length ? await writeLead("daily", date, byTrack, model) : null;
-  const leads = written?.leads ?? {};
-  // The track holding the day's top story speaks first.
-  const trackOrder = TRACK_KEYS.filter((t) => byTrack[t].length > 0).sort((a, b) => (byTrack[b][0]!.score ?? 0) - (byTrack[a][0]!.score ?? 0));
-  const highlights: string[] = [];
-  const queues = trackOrder.map((t) => [...(leads[t]?.highlights ?? [])]);
-  while (queues.some((q) => q.length > 0)) for (const q of queues) if (q.length > 0) highlights.push(q.shift()!);
+  const written = ordered.length ? await writeLead(date, ordered, model) : null;
   const content = {
     date,
-    lead: trackOrder.map((t) => leads[t]?.lead).find((l) => !!l) ?? null,
-    highlights,
-    tracks: Object.fromEntries(TRACK_KEYS.filter((t) => byTrack[t].length > 0).map((t) => [t, { lead: leads[t]?.lead ?? null, highlights: leads[t]?.highlights ?? [] }])),
+    lead: written?.lead ?? null,
+    highlights: written?.highlights ?? [],
     sections,
     flashes,
     metrics: {
@@ -217,7 +193,9 @@ export async function composeDaily(date: string, reason = "scheduled"): Promise<
   return { key: date, entries: ordered.length };
 }
 
-const PartSchema = z.object({
+export const PeriodSchema = z.object({
+  // A headline is asked for, but a missing or unusable one leaves the issue on its generic name.
+  headline: z.string().max(60).catch(""),
   overview: z.string().max(1500),
   themes: z
     // A theme cites at most eight entries; a model that lists more keeps its first eight rather than failing the issue.
@@ -226,42 +204,23 @@ const PartSchema = z.object({
     .transform((themes) => themes.slice(0, 5)),
 });
 
-export const PeriodSchema = z.object({
-  // A headline is asked for, but a missing or unusable one leaves the issue on its generic name.
-  headline: z.string().max(60).catch(""),
-  // One part per track; a track without entries comes back null or absent.
-  academic: PartSchema.nullish(),
-  industry: PartSchema.nullish(),
-}).refine((r) => !!r.academic || !!r.industry, "no track part");
-
-/** The editor's brief for a week or month: its top entries as a numbered list, each with its track and section. */
+/** The editor's brief for a week or month: its top entries as a numbered list, each with its section. */
 export function periodPrompt(kind: "weekly" | "monthly", startDate: string, endDateInclusive: string, top: Candidate[]) {
-  const list = top.map((e, i) => {
-    const spec = sectionOf(e.category);
-    return `${i + 1}. [${TRACK_LABELS[spec.track]}·${spec.label}] ${e.title}｜${e.summary.slice(0, 140)}`;
-  }).join("\n");
+  const list = top.map((e, i) => `${i + 1}. [${sectionOf(e.category)}] ${e.title}｜${e.summary.slice(0, 140)}`).join("\n");
   return {
     system: promptText("report-period", { kindName: kind === "weekly" ? "周报" : "月报", overviewLength: kind === "weekly" ? "100–200" : "150–300" }),
     user: `本期：${startDate} 至 ${endDateInclusive}\n${list}`,
   };
 }
 
-/** The entries an issue reads from: the best by score, with a quarter of the places kept for each track that has any. */
-export function pickTop<T extends { category: string | null }>(all: T[], limit: number): T[] {
-  const chosen = new Set<T>();
-  for (const t of TRACK_KEYS) all.filter((c) => sectionOf(c.category).track === t).slice(0, Math.floor(limit / 4)).forEach((c) => chosen.add(c));
-  for (const c of all) if (chosen.size < limit) chosen.add(c);
-  return all.filter((c) => chosen.has(c));
-}
-
 async function composePeriod(kind: "weekly" | "monthly", key: string, startDate: string, endDateInclusive: string, reason: string) {
   const start = beijingMidnight(startDate);
   const end = beijingMidnight(addDays(endDateInclusive, 1));
   const all = await candidates(start, end);
-  const top = pickTop(all, kind === "weekly" ? 40 : 60);
+  const top = all.slice(0, kind === "weekly" ? 40 : 60);
   const dailyCount = (await sql<{ n: number }[]>`SELECT count(*) AS n FROM reports WHERE kind = 'daily' AND key >= ${startDate} AND key <= ${endDateInclusive}`)[0]?.n ?? 0;
-  const themes: Array<{ heading: string; summary: string; track: TrackKey; storyRefs: ReportEntry[] }> = [];
-  const trackOverviews: Partial<Record<TrackKey, string>> = {};
+  let themes: Array<{ heading: string; summary: string; storyRefs: ReportEntry[] }> = [];
+  let overview = "";
   let headline = "";
   let receiptId: number | null = null;
   const model = await modelFor("report");
@@ -272,18 +231,12 @@ async function composePeriod(kind: "weekly" | "monthly", key: string, startDate:
     });
     receiptId = res.receiptId;
     headline = res.data.headline.trim();
-    for (const track of TRACK_KEYS) {
-      const part = res.data[track];
-      // A part cites its own track's entries only.
-      if (!part || !top.some((e) => sectionOf(e.category).track === track)) continue;
-      trackOverviews[track] = part.overview;
-      themes.push(...part.themes.map((t) => ({
-        heading: t.heading,
-        summary: t.summary,
-        track,
-        storyRefs: t.refs.map((r) => top[Number(r) - 1]).filter((e): e is Candidate => !!e && sectionOf(e.category).track === track).map(({ category: _c, factKey: _f, ...e }) => e),
-      })));
-    }
+    overview = res.data.overview;
+    themes = res.data.themes.map((t) => ({
+      heading: t.heading,
+      summary: t.summary,
+      storyRefs: t.refs.map((r) => top[Number(r) - 1]).filter((e): e is Candidate => !!e).map(({ category: _c, factKey: _f, ...e }) => e),
+    }));
   }
   const content = {
     kind,
@@ -292,9 +245,7 @@ async function composePeriod(kind: "weekly" | "monthly", key: string, startDate:
     periodStart: startDate,
     periodEnd: endDateInclusive,
     ...(headline ? { headline } : {}),
-    // `overview` is the whole issue's (each track's overview, academic first) for readers that do not know tracks.
-    overview: TRACK_KEYS.map((t) => trackOverviews[t]).filter(Boolean).join("\n\n"),
-    trackOverviews,
+    overview,
     themes,
     storyOrder: top.map((e) => e.itemId),
     metrics: { totalStories: themes.reduce((n, t) => n + t.storyRefs.length, 0), selectedCount: all.length, reportsCovered: Number(dailyCount) },

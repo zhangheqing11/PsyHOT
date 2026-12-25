@@ -53,8 +53,9 @@ export function registerSubscriptions(app: FastifyInstance) {
     const token = tokenOf(body?.token);
     try {
       if (!isSubscriptionTrack(body?.track)) return sendProblem(req, reply, { status: 400, code: "invalid_track", detail: "订阅内容的选择不对，请重新选择。" });
-      if (!token || !(await setSubscriptionTrack(token, body.track))) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "这个链接已失效。" });
-      return reply.header("Cache-Control", "no-store").send({ track: body.track });
+      const saved = token ? await setSubscriptionTrack(token, body.track) : null;
+      if (!saved) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "这个链接已失效。" });
+      return reply.header("Cache-Control", "no-store").send({ track: saved });
     } catch (error) {
       return failed(req, reply, error);
     }

@@ -115,7 +115,7 @@ function usePaged<T>(url: (cursor: string | null) => string, pick: (body: Record
   return { state: current, load, restore, raw: state };
 }
 
-function Toggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+export function Toggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -133,7 +133,7 @@ function Toggle({ open, onToggle, children }: { open: boolean; onToggle: () => v
   );
 }
 
-function Panel({ open, children }: { open: boolean; children: ReactNode }) {
+export function Panel({ open, children }: { open: boolean; children: ReactNode }) {
   return (
     <Collapse open={open} className="relative z-10">
       <div className="mt-2 rounded-control bg-bg-sunk px-3 py-2 dark:bg-bg-muted/60">{children}</div>

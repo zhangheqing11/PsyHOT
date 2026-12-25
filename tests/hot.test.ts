@@ -9,7 +9,7 @@ import { HOT } from "@aihot/industry/selection";
 import { closeDb, sql } from "@aihot/backend/db";
 import { upsertMaterial } from "@aihot/backend/content/materials";
 import { setVisibility } from "@aihot/backend/admin/content";
-import { combinedSelection, computeHotRanking, hotCandidates, rankByHeat } from "@aihot/backend/events/hot";
+import { computeHotRanking, hotCandidates, rankByHeat } from "@aihot/backend/events/hot";
 import { latestHotRanking, type HotEntry } from "@aihot/backend/events/hot-read";
 import { QUEUES, stopBoss } from "@aihot/backend/jobs/queue";
 import { publishArticle, republishSource } from "@aihot/backend/publication/publish";
@@ -20,7 +20,7 @@ const SOURCE = `test-hot-${T}`;
 const BODY = `HOT-BODY-${T} `.repeat(40);
 
 before(async () => {
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at) VALUES (${SOURCE}, 'Test hot', 'rss', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at) VALUES (${SOURCE}, 'Test hot', 'rss', 'literature', 'T1', 'editorial', '2100-01-01')`;
 });
 after(async () => {
   await stopBoss();
@@ -76,8 +76,8 @@ test("one selected report enters, an unselected one needs a second participant; 
 test("republishing a demoted source changes its old heat records and reporting names; promotion restores only eligible reports", async () => {
   const demoted = `test-demoted-${T}`;
   const name = `Demoted source ${T}`;
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at)
-            VALUES (${demoted}, ${name}, 'rss', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at)
+            VALUES (${demoted}, ${name}, 'rss', 'literature', 'T1', 'editorial', '2100-01-01')`;
   const mixed = await story({ participants: 2, score: 100, selected: false, hoursAgo: 0, sources: [SOURCE, demoted] });
   const only = await story({ participants: 2, score: 100, selected: false, hoursAgo: 0, sources: [demoted, demoted] });
   const ranking = async () => {
@@ -119,6 +119,8 @@ test("likes, saves, comments and shares weigh a participant up to a cap, never i
   const viral = await story({ participants: 1, score: 80, selected: true, hoursAgo: 2, raw: { like_count: 5_000_000, collect_count: 900_000 } });
   const junk = await story({ participants: 1, score: 80, selected: true, hoursAgo: 2, raw: { like_count: "很多", share_count: -3 } });
   const lonely = await story({ participants: 1, score: 40, selected: false, hoursAgo: 2, raw: { like_count: 100_000 } });
+  // One moment for all: on a slow machine the time between the inserts is itself a decay.
+  await sql`UPDATE story_signals SET observed_at = now() - interval '2 hours' WHERE story_id IN ${sql([plain, liked, viral, junk, lonely])}`;
   const rows = new Map((await hotCandidates(new Date())).map((r) => [Number(r.story_id), Number(r.heat)]));
   const heat = (id: number) => rows.get(id)!;
   // 120 + 2×40 + 3×10 + 3×5 = 245 → weight 1 + log10(246) / scale.
@@ -176,8 +178,8 @@ test("previous-window reports do not change the current participant's weight, ki
 test("withdrawing a non-representative report removes its heat and faces, queues a digest once, and restoration brings it back", async () => {
   const sources = ["A", "B", "C"].map((name) => `test-hot-withdraw-${T}-${name}`);
   for (const source of sources) await sql`
-    INSERT INTO sources (id, name, kind, tier, participation_mode, first_party, last_ok_at, next_fetch_at)
-    VALUES (${source}, ${source}, 'rss', 'T1', 'editorial', ${source === sources[0]}, now(), '2100-01-01')`;
+    INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, first_party, last_ok_at, next_fetch_at)
+    VALUES (${source}, ${source}, 'rss', 'literature', 'T1', 'editorial', ${source === sources[0]}, now(), '2100-01-01')`;
   const id = await story({ participants: 3, score: 100, selected: false, hoursAgo: 1, sources });
   const articles = await sql<{ article_id: string; source_id: string }[]>`SELECT article_id, source_id FROM story_signals WHERE story_id = ${id}`;
   for (const a of articles) await publishArticle(a.article_id, { releasedAt: new Date(Date.now() - 60000) });
@@ -223,8 +225,8 @@ test("withdrawing a non-representative report removes its heat and faces, queues
 
 test("restoring a withdrawn story absent from the board recomputes heat and queues its correction digest", async () => {
   const source = `test-hot-restore-${T}`;
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at)
-    VALUES (${source}, ${source}, 'rss', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at)
+    VALUES (${source}, ${source}, 'rss', 'literature', 'T1', 'editorial', '2100-01-01')`;
   const id = await story({ participants: 1, score: 100, selected: true, hoursAgo: 0, sources: [source], raw: { like_count: 5_000_000 } });
   const [signal] = await sql<{ article_id: string }[]>`SELECT article_id FROM story_signals WHERE story_id = ${id}`;
   const articleId = signal!.article_id;
@@ -244,9 +246,9 @@ test("restoring a withdrawn story absent from the board recomputes heat and queu
 test("signal-only membership triggers visibility corrections without requiring a public publication", async () => {
   const source = `test-hot-signal-${T}`;
   const reporter = `test-hot-reporter-${T}`;
-  await sql`INSERT INTO sources (id, name, kind, tier, participation_mode, next_fetch_at)
-    VALUES (${source}, ${source}, 'rss', 'T1', 'hot_signal', '2100-01-01'),
-           (${reporter}, ${reporter}, 'rss', 'T1', 'editorial', '2100-01-01')`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, next_fetch_at)
+    VALUES (${source}, ${source}, 'rss', 'literature', 'T1', 'hot_signal', '2100-01-01'),
+           (${reporter}, ${reporter}, 'rss', 'literature', 'T1', 'editorial', '2100-01-01')`;
   const id = await story({ participants: 2, score: 100, selected: true, hoursAgo: 0, sources: [reporter, source], raw: { like_count: 5_000_000 } });
   const [signal] = await sql<{ article_id: string }[]>`SELECT article_id FROM story_signals WHERE story_id = ${id} AND source_id = ${source}`;
   await sql`DELETE FROM fact_articles WHERE article_id = ${signal!.article_id}`;
@@ -271,12 +273,9 @@ test("signal-only membership triggers visibility corrections without requiring a
 
 // Recorded from the per-story queries before they were batched.
 const EXPECTED_SNAPSHOT = [
-  {"story": "s1", "track": "academic", "rank": 1, "participantCount": 4, "sourceCount": 3, "signalCount": 1, "reportCount": 4, "representative": "s1/first-party", "representativeSource": "Snap a", "sourceNames": ["Snap c", "Snap b", "Snap a"], "participants": ["Snap a:editorial:T1", "Snap c:editorial:T1_5", "Snap b:editorial:T2", "Snap sig:signal:T1"], "heat": 30.9, "trend": "up", "trendPct": 95.6, "badges": ["new", "rising"]},
-  {"story": "s3", "track": "academic", "rank": 2, "participantCount": 1, "sourceCount": 1, "signalCount": 0, "reportCount": 1, "representative": "s3/single", "representativeSource": "Snap a", "sourceNames": ["Snap a"], "participants": ["Snap a:editorial:T1"], "heat": 8.3, "trend": "new", "trendPct": null, "badges": ["new"]},
-  {"story": "s2", "track": "industry", "rank": 1, "participantCount": 2, "sourceCount": 2, "signalCount": 0, "reportCount": 2, "representative": "s2/industry-1", "representativeSource": "Snap c", "sourceNames": ["Snap e", "Snap c"], "participants": ["Snap c:editorial:T1_5", "Snap e:editorial:T2"], "heat": 12.4, "trend": "flat", "trendPct": -6.1, "badges": []},
-  {"story": "s1", "track": "combined", "rank": 1, "participantCount": 4, "sourceCount": 3, "signalCount": 1, "reportCount": 4, "representative": "s1/first-party", "representativeSource": "Snap a", "sourceNames": ["Snap c", "Snap b", "Snap a"], "participants": ["Snap a:editorial:T1", "Snap c:editorial:T1_5", "Snap b:editorial:T2", "Snap sig:signal:T1"], "heat": 30.9, "trend": "up", "trendPct": 95.6, "badges": ["new", "rising"]},
-  {"story": "s2", "track": "combined", "rank": 2, "participantCount": 2, "sourceCount": 2, "signalCount": 0, "reportCount": 2, "representative": "s2/industry-1", "representativeSource": "Snap c", "sourceNames": ["Snap e", "Snap c"], "participants": ["Snap c:editorial:T1_5", "Snap e:editorial:T2"], "heat": 12.4, "trend": "flat", "trendPct": -6.1, "badges": []},
-  {"story": "s3", "track": "combined", "rank": 3, "participantCount": 1, "sourceCount": 1, "signalCount": 0, "reportCount": 1, "representative": "s3/single", "representativeSource": "Snap a", "sourceNames": ["Snap a"], "participants": ["Snap a:editorial:T1"], "heat": 8.3, "trend": "new", "trendPct": null, "badges": ["new"]},
+  {"story": "s1", "rank": 1, "participantCount": 4, "sourceCount": 3, "signalCount": 1, "reportCount": 4, "representative": "s1/first-party", "representativeSource": "Snap a", "sourceNames": ["Snap c", "Snap b", "Snap a"], "participants": ["Snap a:editorial:T1", "Snap c:editorial:T1_5", "Snap b:editorial:T2", "Snap sig:signal:T1"], "heat": 30.9, "trend": "up", "trendPct": 95.6, "badges": ["new", "rising"]},
+  {"story": "s2", "rank": 2, "participantCount": 2, "sourceCount": 2, "signalCount": 0, "reportCount": 2, "representative": "s2/report-1", "representativeSource": "Snap c", "sourceNames": ["Snap e", "Snap c"], "participants": ["Snap c:editorial:T1_5", "Snap e:editorial:T2"], "heat": 12.4, "trend": "flat", "trendPct": -6.1, "badges": []},
+  {"story": "s3", "rank": 3, "participantCount": 1, "sourceCount": 1, "signalCount": 0, "reportCount": 1, "representative": "s3/single", "representativeSource": "Snap a", "sourceNames": ["Snap a"], "participants": ["Snap a:editorial:T1"], "heat": 8.3, "trend": "new", "trendPct": null, "badges": ["new"]},
 ];
 
 test("the ranking's reports, participants and badges per story stay as specified, over a fixed moment", async () => {
@@ -285,8 +284,8 @@ test("the ranking's reports, participants and badges per story stay as specified
   const hours = (h: number) => new Date(at.getTime() - h * 3600000);
   const src = (name: string, o: { tier: string; mode: string; firstParty?: boolean }) => {
     const id = `test-hot-snap-${T}-${name}`;
-    return sql`INSERT INTO sources (id, name, kind, tier, participation_mode, first_party, last_ok_at, next_fetch_at)
-               VALUES (${id}, ${`Snap ${name} ${T}`}, 'rss', ${o.tier}, ${o.mode}, ${o.firstParty ?? false}, now(), '2100-01-01')`.then(() => id);
+    return sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, first_party, last_ok_at, next_fetch_at)
+               VALUES (${id}, ${`Snap ${name} ${T}`}, 'rss', 'literature', ${o.tier}, ${o.mode}, ${o.firstParty ?? false}, now(), '2100-01-01')`.then(() => id);
   };
   const [a, b, c, d, e, sig] = await Promise.all([
     src("a", { tier: "T1", mode: "editorial", firstParty: true }), src("b", { tier: "T2", mode: "editorial" }), src("c", { tier: "T1_5", mode: "editorial" }),
@@ -314,7 +313,7 @@ test("the ranking's reports, participants and badges per story stay as specified
     return { id: Number(st!.id), articles, report, label };
   };
 
-  // Academic story: a first-party report, a selected one, a selected one not yet visible, a withdrawn one,
+  // A first-party report, a selected one, a selected one not yet visible, a withdrawn one,
   // a signal after a repeat by the same participant, a signal participant, and evidence before the window.
   const s1 = await snapStory("s1", 5);
   await s1.report("first-party", { source: a, category: "research", score: 60, selected: false, seenHoursAgo: 4 });
@@ -324,10 +323,10 @@ test("the ranking's reports, participants and badges per story stay as specified
   await s1.report("withdrawn", { source: d, category: "research", score: 99, selected: false, seenHoursAgo: 1, withdrawn: true });
   await s1.report("signal", { source: sig, category: "research", score: 10, selected: false, seenHoursAgo: 6, kind: "signal" });
   await s1.report("expired", { source: e, category: "research", score: 50, selected: false, seenHoursAgo: HOT.windowHours + 30 });
-  // Industry story with two reporters of different tiers, one a day older than the other.
+  // Two reporters of different tiers, one a day older than the other.
   const s2 = await snapStory("s2", 30);
-  await s2.report("industry-1", { source: c, category: "policy", score: 75, selected: false, seenHoursAgo: 30 });
-  await s2.report("industry-2", { source: e, category: "industry", score: 65, selected: false, seenHoursAgo: 10 });
+  await s2.report("report-1", { source: c, category: "research_policy", score: 75, selected: false, seenHoursAgo: 30 });
+  await s2.report("report-2", { source: e, category: "opinion", score: 65, selected: false, seenHoursAgo: 10 });
   // A single selected report enters alone; a single unselected one does not.
   const s3 = await snapStory("s3", 2);
   await s3.report("single", { source: a, category: "method", score: 85, selected: true, seenHoursAgo: 2 });
@@ -342,7 +341,7 @@ test("the ranking's reports, participants and badges per story stay as specified
   const labelOf = new Map(stories.map((s) => [s.id, s.label]));
   const mine = saved!.entries.filter((x) => labelOf.has(Number(x.storyId)));
   const snapshot = mine.map((x) => ({
-    story: labelOf.get(Number(x.storyId)), track: x.track, rank: x.rank,
+    story: labelOf.get(Number(x.storyId)), rank: x.rank,
     participantCount: x.participantCount, sourceCount: x.sourceCount, signalCount: x.signalCount, reportCount: x.reportCount,
     representative: names.get(x.representativeItemId!), representativeSource: x.representativeSource?.replace(` ${T}`, ""),
     sourceNames: x.sourceNames.map((s) => s.replace(` ${T}`, "")),
@@ -367,39 +366,38 @@ test("the number of queries a ranking issues does not grow with the number of ca
   assert.equal(await queries(), few, "per-story queries would add two for every new candidate");
 });
 
-// The lists (decision 8 of the tracks handoff): every list by heat, a source alone filling at most two
-// places, and the combined list keeping three places for each track.
-const ranked = (id: number, heat: number, o: { participants?: number; source?: string; tracks?: Array<"academic" | "industry"> } = {}) => ({
-  entry: { storyId: id, heat, participantCount: o.participants ?? 1, representativeSource: o.source ?? `source-${id}`, latestAt: "2026-10-19T00:00:00.000Z" } as never as HotEntry,
-  tracks: new Set<"academic" | "industry">(o.tracks ?? ["academic"]),
-});
+// The list: by heat, a source alone filling at most two places.
+const ranked = (id: number, heat: number, o: { participants?: number; source?: string } = {}) =>
+  ({ storyId: id, heat, participantCount: o.participants ?? 1, representativeSource: o.source ?? `source-${id}`, latestAt: "2026-10-19T00:00:00.000Z" }) as never as HotEntry;
 
-test("a list reads hottest first; one source fills at most two places with stories it alone reports", () => {
+test("the list reads hottest first; one source fills at most two places with stories it alone reports", () => {
   const list = rankByHeat([
     ranked(1, 3.5), ranked(2, 21.3, { participants: 4 }), ranked(3, 4.5),
     ranked(4, 9, { source: "PsyPost" }), ranked(5, 8, { source: "PsyPost" }), ranked(6, 7, { source: "PsyPost" }),
     ranked(7, 6, { source: "PsyPost", participants: 3 }),
   ]);
-  assert.deepEqual(list.map((c) => c.entry.storyId), [2, 4, 5, 7, 3, 1], "the third PsyPost story alone is left out; one with other participants is not capped");
+  assert.deepEqual(list.map((e) => e.storyId), [2, 4, 5, 7, 3, 1], "the third PsyPost story alone is left out; one with other participants is not capped");
+  const full = rankByHeat(Array.from({ length: 14 }, (_, i) => ranked(i + 1, 20 - i, i < 4 ? { source: "PsyPost" } : {})));
+  assert.deepEqual(full.map((e) => e.storyId), [1, 2, 5, 6, 7, 8, 9, 10, 11, 12], "later stories fill the places the cap leaves");
 });
 
-test("the combined list keeps three places for each track and reads hottest first", () => {
-  const academic = Array.from({ length: 10 }, (_, i) => ranked(i + 1, 20 - i));
-  const industry = [ranked(101, 2.2, { tracks: ["industry"] }), ranked(102, 1.5, { tracks: ["industry"] }), ranked(103, 0.9, { tracks: ["industry"] }), ranked(104, 0.5, { tracks: ["industry"] })];
-  const combined = combinedSelection(rankByHeat(academic), rankByHeat(industry), [...academic, ...industry]);
-  assert.deepEqual(combined.map((c) => c.entry.storyId), [1, 2, 3, 4, 5, 6, 7, 101, 102, 103], "the industry floor takes the last three places; 104 is not in");
-  const fewIndustry = combinedSelection(rankByHeat(academic), rankByHeat(industry.slice(0, 2)), [...academic, ...industry.slice(0, 2)]);
-  assert.deepEqual(fewIndustry.map((c) => c.entry.storyId), [1, 2, 3, 4, 5, 6, 7, 8, 101, 102], "a track with fewer stories keeps what it has");
-});
-
-test("combined track floors respect the shared exclusive-source cap and fill from later candidates", () => {
-  const academic = Array.from({ length: 10 }, (_, i) => ranked(i + 1, 20 - i, i < 2 ? { source: "PsyPost" } : {}));
-  const industry = Array.from({ length: 6 }, (_, i) => ranked(101 + i, 2 - i / 10,
-    { tracks: ["industry"], ...(i < 2 ? { source: "PsyPost" } : {}) }));
-  const combined = combinedSelection(rankByHeat(academic), rankByHeat(industry), [...academic, ...industry]);
-  assert.ok(combined.filter((c) => c.entry.participantCount === 1 && c.entry.representativeSource === "PsyPost").length <= 2,
-    "the track floors must not admit four exclusive stories from one source");
-  assert.ok(combined.filter((c) => c.tracks.has("academic")).length >= 3);
-  assert.equal(combined.filter((c) => c.tracks.has("industry")).length, 3, "later industry candidates fill its three reserved places");
-  assert.deepEqual(combined.map((c) => c.entry.storyId), [1, 2, 3, 4, 5, 6, 7, 103, 104, 105]);
+test("only a story holding a pool item ranks; coverage and discussion of a paper count as its participants", async () => {
+  const media = `test-hot-media-${T}`;
+  const social = `test-hot-social-${T}`;
+  await sql`INSERT INTO sources (id, name, kind, content_role, tier, participation_mode, last_ok_at, next_fetch_at) VALUES
+    (${media}, ${media}, 'external', 'coverage', 'T1', 'editorial', now(), '2100-01-01'),
+    (${social}, ${social}, 'rss', 'coverage', 'T2', 'hot_signal', now(), '2100-01-01')`;
+  const paper = await story({ participants: 3, score: 100, selected: false, hoursAgo: 1, sources: [SOURCE, media, social] });
+  const talk = await story({ participants: 3, score: 100, selected: true, hoursAgo: 1, sources: [media, media, social] });
+  for (const source of [media, social]) await republishSource(source);
+  const candidates = await hotCandidates(new Date());
+  const row = candidates.find((r) => Number(r.story_id) === paper)!;
+  assert.deepEqual([Number(row.participants), Number(row.editorial_participants), Number(row.signal_participants)], [3, 1, 2]);
+  assert.equal(candidates.some((r) => Number(r.story_id) === talk), false, "three accounts talking about no paper of ours is not hot here");
+  const { id } = await computeHotRanking();
+  const [saved] = await sql<{ entries: HotEntry[] }[]>`SELECT entries FROM hot_rankings WHERE id = ${id}`;
+  const entry = saved!.entries.find((e) => Number(e.storyId) === paper)!;
+  assert.deepEqual([entry.sourceCount, entry.signalCount, entry.reportCount], [1, 2, 1]);
+  assert.deepEqual(entry.sourceNames, ["Test hot"]);
+  assert.deepEqual(entry.participants.map((p) => [p.name, p.kind]).sort(), [["Test hot", "editorial"], [media, "signal"], [social, "signal"]].sort());
 });

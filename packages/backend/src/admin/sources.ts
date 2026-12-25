@@ -2,6 +2,7 @@
 // duplicate checks, pause/resume and manual collection. Every change is audited.
 import { z } from "zod";
 import { sql } from "../db.ts";
+import { CONTENT_ROLES } from "../publication/rules.ts";
 import { enqueue, QUEUES } from "../jobs/queue.ts";
 import { republishKey } from "../jobs/publication.ts";
 import { normalizeUrl } from "../lib/url.ts";
@@ -31,7 +32,7 @@ export async function listSources(f: SourceListFilters) {
   const page = Math.max(1, f.page ?? 1);
   const q = f.q?.trim() ? `%${f.q.trim()}%` : null;
   const rows = await sql`
-    SELECT s.id, s.name, s.kind, s.tier, s.participation_mode, s.track, s.region, s.enabled, s.health, s.fail_count, s.interval_minutes, s.min_interval_minutes,
+    SELECT s.id, s.name, s.kind, s.tier, s.participation_mode, s.track, s.region, s.content_role, s.enabled, s.health, s.fail_count, s.interval_minutes, s.min_interval_minutes,
            s.cursor->>'overflowAt' AS overflow_at,
            s.last_ok_at, s.last_fetch_at, s.last_error, s.first_party, s.next_fetch_at,
            (SELECT count(*)::int FROM articles a WHERE a.source_id = s.id AND a.discovered_at > now() - interval '7 days') AS items_7d,
@@ -105,6 +106,7 @@ const EDITABLE = z
     tags: z.array(z.string().max(60)).max(30),
     track: z.enum(SOURCE_TRACKS),
     region: z.enum(SOURCE_REGIONS).nullable(),
+    content_role: z.enum(CONTENT_ROLES),
     config: z.record(z.string(), z.unknown()),
   })
   .partial()
@@ -140,7 +142,7 @@ export async function updateSource(id: string, input: { patch: unknown; version:
 }
 
 /** Source fields the public projection reads (publication/rules.ts and the v1 payload). */
-const PUBLICATION_FIELDS: string[] = ["participation_mode", "site_fulltext", "syndicate_fulltext", "tier", "name", "first_party"];
+const PUBLICATION_FIELDS: string[] = ["participation_mode", "site_fulltext", "syndicate_fulltext", "tier", "name", "first_party", "content_role"];
 
 const CreateSchema = z
   .object({
@@ -157,6 +159,7 @@ const CreateSchema = z
     syndicate_fulltext: z.boolean().default(false),
     track: z.enum(SOURCE_TRACKS).default("mixed"),
     region: z.enum(SOURCE_REGIONS).nullable().default(null),
+    content_role: z.enum(CONTENT_ROLES).default("coverage"),
   })
   .strict();
 
@@ -189,9 +192,9 @@ export async function createSource(input: unknown, actor: string) {
   const dup = await findDuplicateSource(s.kind, s.config);
   if (dup) return { created: false as const, duplicate: dup };
   const [row] = await sql`
-    INSERT INTO sources (id, name, kind, config, tier, participation_mode, interval_minutes, min_interval_minutes, first_party, tags, site_fulltext, syndicate_fulltext, track, region, next_fetch_at)
+    INSERT INTO sources (id, name, kind, config, tier, participation_mode, interval_minutes, min_interval_minutes, first_party, tags, site_fulltext, syndicate_fulltext, track, region, content_role, next_fetch_at)
     VALUES (${s.id}, ${s.name}, ${s.kind}, ${sql.json(s.config as never)}, ${s.tier}, ${s.participation_mode}, ${s.interval_minutes}, ${s.interval_minutes}, ${s.first_party}, ${s.tags},
-            ${s.site_fulltext}, ${s.syndicate_fulltext}, ${s.track}, ${s.region}, now())
+            ${s.site_fulltext}, ${s.syndicate_fulltext}, ${s.track}, ${s.region}, ${s.content_role}, now())
     ON CONFLICT (id) DO NOTHING RETURNING *`;
   if (!row) throw new Conflict(`信源 ID ${s.id} 已存在`);
   await audit(actor, "source.create", `source:${s.id}`, null, null, { ...s, min_interval_minutes: s.interval_minutes });

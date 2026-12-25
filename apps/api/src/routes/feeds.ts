@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { RSS_CACHE_CONTROL } from "@aihot/contracts/http-policy";
 import { dailyFeed, isFeedCategory, itemFeed, type ItemFeedKind } from "@aihot/backend/publication/feeds";
 import { industryRolesOn, isRegionKey, isRoleKey, isTrackKey } from "@aihot/contracts/taxonomy";
+import { FEATURES } from "@aihot/industry/features";
 import { applyPublicHeaders, sendTextWithEtag } from "../http/respond.ts";
 
 async function sendFeed(req: FastifyRequest, reply: FastifyReply, xml: string) {
@@ -61,8 +62,11 @@ export function registerFeeds(app: FastifyInstance) {
       const rawRole = industryRolesOn() ? (req.query as { role?: string }).role : undefined;
       const role = rawRole ? rawRole.trim() : null;
       if (!file.endsWith(".xml") || !isTrackKey(slug) || (region !== null && !isRegionKey(region)) || (role !== null && !isRoleKey(role))) return reply.code(404).type("text/plain; charset=utf-8").send("Not found");
+      // Until FEATURES.tracks is on there is one view: the academic address keeps serving its readers the
+      // whole selection, and the industry one stays valid but empty.
+      const track = FEATURES.tracks || slug === "industry" ? slug : null;
       try {
-        return await sendFeed(req, reply, await itemFeed(full ? "selected-full" : "selected", null, slug, region, role));
+        return await sendFeed(req, reply, await itemFeed(full ? "selected-full" : "selected", null, track, region, role));
       } catch (error) {
         req.log.error({ err: error }, "feed error");
         return feedError(reply);

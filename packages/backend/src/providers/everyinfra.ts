@@ -118,7 +118,7 @@ export async function everyInfraMpHistory(account: string, opts: { subject: stri
   return { posts, receiptId: call.receiptId, reused: call.reused };
 }
 
-export async function everyInfraMpArticle(articleUrl: string, opts: { subject: string; identity: string }) {
+export async function everyInfraMpArticle(articleUrl: string, opts: { subject: string; identity: string; pool?: string }) {
   const call = await everyInfraCall<Record<string, unknown>>({
     platform: "wechat_oa",
     action: "article_detail",
@@ -126,6 +126,7 @@ export async function everyInfraMpArticle(articleUrl: string, opts: { subject: s
     subject: opts.subject,
     purpose: "mp_article",
     window: opts.identity,
+    pool: opts.pool,
   });
   const row = call.results && typeof call.results === "object" ? call.results : {};
   return {

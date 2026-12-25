@@ -6,6 +6,8 @@
     "./pages/*": "./pages/*",
     "./brand/*": "./brand/*",
     "./topics.json": "./topics.json",
+    "./conferences.json": "./conferences.json",
+    "./conferences-past.json": "./conferences-past.json",
     "./*": "./*.ts"
   }
 }

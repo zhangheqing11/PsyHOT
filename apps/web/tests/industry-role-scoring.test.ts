@@ -33,7 +33,7 @@ const card = (data = item, showTags = true) => renderToStaticMarkup(createElemen
 function detail(data = item) {
   const full: SiteItemDetail = { ...data, revision: 1, originalTitle: null, discoveredAt: data.timelineAt, source: { ...data.source, id: "test", kind: "rss", firstParty: true, iconUrl: null },
     links: { aihot: `/items/${data.id}`, original: "https://example.com/source" }, story: null, x: null, author: null, language: "zh",
-    readingMode: "summary-only", abstract: null, body: null, outline: [], relatedStories: [], indexable: false, markdownAvailable: false, group: null,
+    readingMode: "summary-only", abstract: null, body: null, outline: [], relatedStories: [], indexable: false, markdownAvailable: false, group: null, citation: null,
     hasTranslation: false, bodyLanguage: "original" };
   const router = createMemoryRouter([{ id: "item", path: "/", Component: ItemPage }], { initialEntries: ["/"], hydrationData: { loaderData: { item: { item: full } } } });
   try { return renderToStaticMarkup(createElement(RouterProvider, { router })); }

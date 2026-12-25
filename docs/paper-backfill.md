@@ -48,3 +48,11 @@
 ## 测试
 
 `tests/paper-references.test.ts`（识别规则）、`tests/paper-import.test.ts`（收录）、`tests/paper-backfill.test.ts`（扫描、关联、展示、热度、互动数据）。外部接口都用本地替身。
+
+## 引用导出用的书目信息
+
+worker 每 10 分钟为公开池里的论文补一批（`packages/backend/src/content/citations.ts`，存在 `paper_citations`）：
+
+- 只取自登记或发表这篇论文的一方：Crossref、中文期刊自己的文章页、arXiv。除了标识符，题名也要吻合；只能按题名找的，题名须完全一致、年份相差不超过一年。都查不到，或查询时论文已撤稿，就不显示引用，不用 AI 补。书目信息齐全后不再重查，之后才撤稿的不会自动撤下引用。
+- 查不到的隔 1、3、7、14、30、60 天再试，之后放弃。接口出错不占次数。
+- 已上线、还没有卷期的论文不写页码，每 14 天重查一次，直到有卷号，最长 400 天。

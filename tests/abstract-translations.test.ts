@@ -37,6 +37,8 @@ before(async () => {
 
 after(async () => {
   config.abstractTranslationEnabled = false;
+  // Untranslated journal papers left here would be looked up by other files' tests.
+  await sql`DELETE FROM articles WHERE source_id = ${SOURCE}`;
   await provider.close();
   await stopBoss();
   await closeDb();

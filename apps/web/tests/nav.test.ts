@@ -23,7 +23,7 @@ test("topic directory and topic details highlight only the topics tab", () => {
 });
 
 test("hot and starred pages keep more active, including nested paths", () => {
-  for (const path of ["/hot", "/starred", "/hot/story", "/privacy"]) assert.deepEqual(activeTabs(path), ["/more"]);
+  for (const path of ["/hot", "/calendar", "/starred", "/hot/story", "/privacy"]) assert.deepEqual(activeTabs(path), ["/more"]);
   assert.deepEqual(activeTabs("/topics-other"), []);
 });
 

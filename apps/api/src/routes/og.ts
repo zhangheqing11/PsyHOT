@@ -22,6 +22,7 @@ const PAGES: Record<string, OgCard> = {
   daily: { kicker: withSubject("日报"), title: `每天 8 点，一份读得完的${withSubject("日报")}`, subtitle: `前一天值得关注的${S}动态。` },
   weekly: { kicker: withSubject("周报"), title: "一周大事，一次看清", subtitle: "本周的主线、重要发布与值得回看的讨论。" },
   monthly: { kicker: withSubject("月报"), title: "一个月的变化", subtitle: "月度主线与关键事件回顾。" },
+  calendar: { kicker: "学术日历", title: "心理学会议和暑期学校，一处看全", subtitle: "会期、地点、投稿和注册截止时间，对照官网整理，可订阅到手机日历。" },
   topics: { kicker: "主题", title: "长期追踪的方向", subtitle: "领域与议题、内容形态、机构与学会。" },
   leaderboard: { kicker: "AI 模型排行榜", title: "多家公开评测的共识排名", subtitle: "综合、编程、推理、知识、专业办公；缺测不补零，价格不影响排名。" },
   "codex-reset": { kicker: "Tibo 重置监控", title: "Codex 额度重置什么时候生效", subtitle: "推算的北京时间窗口、适用范围与 Tibo 原话。", accent: "amber" },

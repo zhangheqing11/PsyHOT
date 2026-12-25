@@ -15,6 +15,8 @@ import { loadChangelog, siteMeta } from "@aihot/backend/site/meta";
 import { loadContact, loadMakerAvatar } from "@aihot/backend/site/contact";
 import { loadSiteStats } from "@aihot/backend/site/stats";
 import { itemAvailability } from "@aihot/backend/publication/availability";
+import { loadCitations } from "@aihot/backend/publication/citations";
+import { loadCalendarPage } from "@aihot/backend/publication/calendar";
 import { listTopicSummaries, loadTopicPage } from "@aihot/backend/publication/topics";
 import { registerFeedback } from "./feedback.ts";
 
@@ -188,6 +190,18 @@ export function registerSite(app: FastifyInstance) {
     const ids = (looseQuery(req).ids ?? "").split(",").filter(Boolean);
     reply.header("Cache-Control", "no-store");
     return reply.send(await itemAvailability(ids));
+  }));
+
+  app.get("/api/site/items/citations", siteHandler(async (req, reply) => {
+    const ids = (looseQuery(req).ids ?? "").split(",").filter(Boolean);
+    reply.header("Cache-Control", "no-store");
+    return reply.send(await loadCitations(ids));
+  }));
+
+  app.get("/api/site/calendar", siteHandler(async (req, reply) => {
+    // To the minute, so that an unchanged calendar keeps its ETag for a while.
+    const now = new Date(Math.floor(Date.now() / 60_000) * 60_000);
+    return sendJsonWithEtag(req, reply, { ...(await loadCalendarPage(now)), asOf: now.toISOString() }, { etagPrefix: "calendar", cacheControl: "public, max-age=300, s-maxage=300" });
   }));
 
   app.get("/api/site/topics", siteHandler(async (req, reply) => {

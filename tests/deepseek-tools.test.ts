@@ -120,6 +120,7 @@ test("the body fallback is never asked for a page its site refused or that sits 
   assert.equal(fallbackAllowed("https://example.com/a", 412), false);
   assert.equal(fallbackAllowed("https://www.sciencedirect.com/science/article/pii/X", 200), false);
   assert.equal(fallbackAllowed("https://www.nhc.gov.cn/a", null), false);
+  assert.equal(fallbackAllowed("https://www.psyarxiv.org/preprint/3z3rm", 200), false, "its page shows the abstract Crossref already gave");
   assert.equal(fallbackAllowed("https://example.com/a", 200), true);
   assert.equal(fallbackAllowed("https://example.com/a", null), true);
 });

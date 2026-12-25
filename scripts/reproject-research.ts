@@ -87,7 +87,8 @@ if (values.apply) {
     WHERE p.selected AND p.fact_id IS NOT NULL AND p.sort_at < p.timeline_at
       AND NOT EXISTS (SELECT 1 FROM publications o WHERE o.fact_id = p.fact_id AND o.article_id <> p.article_id AND o.eligible AND o.visibility = 'public' AND o.timeline_at = p.sort_at)`;
   for (const m of moved) await republish(m.id);
-  const signals = await syncSignalKinds([...new Set([...leaving, ...hits].map((p) => p.source_id))]);
+  // Every source, not only this run's: what an interrupted run or a worker already moved out is no longer listed above.
+  const signals = await syncSignalKinds((await sql<{ id: string }[]>`SELECT id FROM sources`).map((s) => s.id));
   await computeHotRanking();
   await sql`INSERT INTO audit_log (actor, action, subject, reason, after) VALUES ('script', 'content.reproject', 'research-scope', ${RULE},
     ${sql.json({ reclassified: hits.map((h) => h.article_id), leftPool: leaving.length, leftSelection: removed, moved: moved.length, signals })})`;

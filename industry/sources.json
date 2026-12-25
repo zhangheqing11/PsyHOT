@@ -1851,11 +1851,11 @@
     "linkSelector": ".j-title-1 a",
     "titleSelector": ".j-title-1 a",
     "detail": {
-     "maxFetches": 20,
+     "maxFetches": 30,
      "publishedAtRegex": "发布日期[^\\d]*(\\d{4}-\\d{2}-\\d{2})"
     },
     "_aihot": {
-     "initialBackfillLimit": 5
+     "initialBackfillLimit": 30
     }
    },
    "tier": "T1",

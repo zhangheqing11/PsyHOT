@@ -1,6 +1,7 @@
--- 心理科学 from the journal's own site, free of charge, in place of its WeChat account (0070).
+-- 心理科学 from the journal's own site, free of charge, in place of its WeChat account (0070). The first run takes the
+-- whole issue (about 20 papers), so that all of it is placed by its publication date.
 INSERT INTO sources (id, name, kind, config, tier, first_party, participation_mode, interval_minutes, min_interval_minutes, tags, track, region, content_role, next_fetch_at)
-SELECT 'web-xinlikexue', '心理科学', 'web_list', '{"url": "https://jps.ecnu.edu.cn/CN/1671-6981/current.shtml", "itemSelector": "li.noselectrow", "linkSelector": ".j-title-1 a", "titleSelector": ".j-title-1 a", "detail": {"maxFetches": 20, "publishedAtRegex": "发布日期[^\\d]*(\\d{4}-\\d{2}-\\d{2})"}, "_aihot": {"initialBackfillLimit": 5}}'::jsonb,
+SELECT 'web-xinlikexue', '心理科学', 'web_list', '{"url": "https://jps.ecnu.edu.cn/CN/1671-6981/current.shtml", "itemSelector": "li.noselectrow", "linkSelector": ".j-title-1 a", "titleSelector": ".j-title-1 a", "detail": {"maxFetches": 30, "publishedAtRegex": "发布日期[^\\d]*(\\d{4}-\\d{2}-\\d{2})"}, "_aihot": {"initialBackfillLimit": 30}}'::jsonb,
   'T1', true, 'editorial', 360, 360, ARRAY['期刊', '中文'], 'academic', 'domestic', 'literature', now()
 WHERE EXISTS (SELECT 1 FROM sources WHERE id = 'web-xinlikexuejinzhan')
 ON CONFLICT (id) DO NOTHING;
